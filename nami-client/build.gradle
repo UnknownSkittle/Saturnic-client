@@ -59,7 +59,9 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     modCompileOnly "maven.modrinth:sodium:${project.sodium_version}"
-    implementation project(":nami-api")
+    modImplementation(project(":nami-api")) {
+        transitive = false
+    }
     include project(":nami-api")
 }
 
