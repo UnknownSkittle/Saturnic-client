@@ -16,7 +16,7 @@ Every module below is a `Feature` implementation registered automatically throug
 | Configs | Saved/loaded through the Configs screen in the ClickGUI |
 
 Modules are grouped into the categories used by the ClickGUI:
-**Client · Combat · Movement · Render · World · Exploits · Miscellaneous · HUD**.
+**Client · Combat · Movement · Render · World · Highway · Exploits · Miscellaneous · HUD**.
 
 ---
 
@@ -157,6 +157,30 @@ Global client-side configuration modules.
 | Nuker | Automatically breaks blocks around you. |
 | Scaffold | Automatically places scaffolding blocks under you. |
 | SpeedMine | Increases mining speed. |
+
+---
+
+## Highway
+
+Core highway automation suite (in progress, built phase-by-phase).
+
+| Module | Description |
+| --- | --- |
+| HighwayService | Core service: detects highway axis/diagonal and lane, stores profile (width/height/floor Y/rails/materials), and arbitrates rotation/input/inventory control between highway modules. |
+| HighwayTravel | Travels along detected/forced highway axis, snaps yaw, keeps lane with tolerance, optional walk/sprint or elytra-bounce assist steering, stops at target coordinates. |
+| ObstacleAssist | Scans ahead for holes, walls and lava on the highway path; can stop (input override) or warn with distance. |
+| ElytraSwap | Replaces equipped elytra before it breaks (durability threshold), with cooldown and no-replacement warning/pause option. |
+| StuckRecovery | Detects no-progress/rubberband (position correction packet), performs limited recovery retries (pause/jump/toggle-forward), then pauses on failure. |
+| HighwayDigger | Clears breakable blocks in the highway profile ahead (width/height/floor from HighwayService), with auto-tool selection, durability guard, and per-tick scan/action limits. |
+| LiquidPlugger | Scans ahead for lava/water in the highway profile and places solid blocks to seal them before digging (limited per tick). |
+| ItemPickup | Approaches wanted dropped items (optional whitelist) and discards configured junk from inventory on interval/limits. |
+| HighwayBuilder | Paves highway floor (and optional rail lane) from profile using available blocks, with scan/placement limits. |
+| HighwayRepair | Scans for missing/replaceable floor (and below-floor) blocks in profile and repairs them with limited placements. |
+| ShulkerRestock | Baseline state machine to place/open/withdraw (obsidian/netherrack)/close/break shulker boxes for material restock, with timeouts. |
+| ToolRepair | Throws XP bottles in limited bursts to mend damaged armor/held items (optional mending-only check, rotation down). |
+| EchestMine | Places and mines ender chests to obtain obsidian when stock is low (no-silk preference), with cycle/timeout limits. |
+| HighwaySafety | Safety monitor: pause/logout on players, low health/totems/elytra durability/tools/materials/full inventory; enables AutoEat when hungry (reuse). |
+| HighwayHud | HUD/stats: speed, distance, ETA (from HighwayTravel target), OW/Nether coords, blocks mined/placed counters, supplies remaining, current task/pause reason, damage log file (`nami/highway/damage-log.txt`). |
 
 ---
 

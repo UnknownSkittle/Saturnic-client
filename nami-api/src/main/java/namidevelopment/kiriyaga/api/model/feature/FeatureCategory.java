@@ -6,7 +6,7 @@ public class FeatureCategory {
     private static final Map<String, FeatureCategory> CATEGORIES = new LinkedHashMap<>();
 
     private static final List<String> FIXED_ORDER = List.of(
-            "Combat", "Exploits", "Miscellaneous", "Movement", "Render", "World", "HUD", "Client", "Other"
+            "Combat", "Exploits", "Miscellaneous", "Movement", "Render", "World", "Highway", "HUD", "Client", "Other"
     );
 
     private final String name;
