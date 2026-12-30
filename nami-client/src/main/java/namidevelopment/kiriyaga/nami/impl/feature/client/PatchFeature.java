@@ -34,15 +34,9 @@ public class PatchFeature extends Feature {
 
     public PatchFeature() {
         super("Patch", "Any kind of hotfixes you should apply based on what server and ac u on.", FeatureCategory.of("Client"));
-        if (!this.isEnabled())
-            this.toggle();
+        setForced(true);
+        setEnabled(true);
         setSlotDebug.setShow(false);
-    }
-
-    @Override
-    public void onDisable(){
-        if (!this.isEnabled())
-            this.toggle();
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)

@@ -43,6 +43,7 @@ public class Nami implements ClientModInitializer {
     public static SocialsScreen SOCIALS_SCREEN;
     public static ConfigScreen CONFIG_SCREEN;
     public static PluginScreen PLUGIN_SCREEN;
+    public static ConsoleScreen CONSOLE_SCREEN;
     public static NavigatePanelComponent NAVIGATE_PANEL;
 
     @Override
@@ -59,8 +60,10 @@ public class Nami implements ClientModInitializer {
         SOCIALS_SCREEN = new SocialsScreen();
         CONFIG_SCREEN = new ConfigScreen();
         PLUGIN_SCREEN = new PluginScreen();
+        CONSOLE_SCREEN = new ConsoleScreen();
 
         NAVIGATE_PANEL = new NavigatePanelComponent();
+        NAVIGATE_PANEL.addScreen("Console", CONSOLE_SCREEN);
 
         LOGGER.info(NAME + " " + VERSION + " has been initialized\n");
 

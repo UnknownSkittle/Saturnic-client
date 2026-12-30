@@ -15,17 +15,28 @@ public class FeatureStorage {
 
     public void add(Feature Feature) {
         Features.add(Feature);
-        FeaturesByName.put(Feature.getName(), Feature);
-        FeaturesByName.put(Feature.getName().replace(" ", ""), Feature);
+        // NOTE: two features may share a display name (e.g. the Movement "Speed" and the
+        // HUD "Speed" element). First one wins the name key so lookups stay deterministic,
+        // and the identifier key keeps the other one reachable ("-feature SpeedHudElement").
+        FeaturesByName.putIfAbsent(Feature.getName(), Feature);
+        FeaturesByName.putIfAbsent(Feature.getName().replace(" ", ""), Feature);
+        FeaturesByName.putIfAbsent(Feature.getIdentifier(), Feature);
+        FeaturesByName.putIfAbsent(Feature.getIdentifier().toLowerCase(Locale.ROOT), Feature);
         FeaturesByClass.put(Feature.getClass(), Feature);
     }
 
     public void remove(Feature Feature) {
         Features.remove(Feature);
-        FeaturesByName.remove(Feature.getName());
-        FeaturesByName.remove(Feature.getName().replace(" ", ""));
+        if (FeaturesByName.get(Feature.getName()) == Feature) {
+            FeaturesByName.remove(Feature.getName());
+            FeaturesByName.remove(Feature.getName().replace(" ", ""));
+        }
+        if (FeaturesByName.get(Feature.getIdentifier()) == Feature) {
+            FeaturesByName.remove(Feature.getIdentifier());
+            FeaturesByName.remove(Feature.getIdentifier().toLowerCase(Locale.ROOT));
+        }
         FeaturesByClass.remove(Feature.getClass());
-        Feature.setEnabled(false);
+        Feature.forceOff();
     }
 
     public List<Feature> getAll() {

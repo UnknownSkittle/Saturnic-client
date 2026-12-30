@@ -20,6 +20,7 @@ public abstract class Feature {
 
     private BoolSetting drawn;
     private boolean enabled = false;
+    private boolean forced = false;
     private final List<Component> displayInfo = new ArrayList<>();
 
     protected final List<Setting<?>> settings = new ArrayList<>();
@@ -54,6 +55,8 @@ public abstract class Feature {
     }
 
     public void setEnabled(boolean state) {
+        // always-on features (Color, Latency, ...) silently ignore disable requests
+        if (this.forced && !state) return;
         if (this.enabled == state) return;
 
         this.enabled = state;
@@ -86,6 +89,22 @@ public abstract class Feature {
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    /**
+     * Marks this feature as always-on: {@link #setEnabled(false)} becomes a no-op
+     * (no misleading chat message, config loads can't flip it off) while the feature
+     * is still forced on at construction. {@link #forceOff()} bypasses this for
+     * unregistration.
+     */
+    public void setForced(boolean forced) {
+        this.forced = forced;
+    }
+
+    /** Disables a forced feature (used when the feature is removed entirely). */
+    public void forceOff() {
+        this.forced = false;
+        setEnabled(false);
     }
 
     public boolean isExpanded() {

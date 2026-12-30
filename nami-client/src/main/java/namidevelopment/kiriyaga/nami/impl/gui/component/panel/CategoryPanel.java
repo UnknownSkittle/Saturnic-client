@@ -61,7 +61,13 @@ public class CategoryPanel {
 
     public void render(GuiGraphics context, Font font, int x, int y, int mouseX, int mouseY) {
         int contentHeight = getContentHeight((int)(MC.getWindow().getGuiScaledHeight() / CLICK_GUI_SCREEN.scale), y);
-        currentHeight += (contentHeight - currentHeight) * 10f * 1f / SERVER_SERVICE.getInstantFPS();
+
+        // never let the height animation overshoot: a fps <= 0 (or a very low fps) used to
+        // send currentHeight to +/-Infinity and then NaN, which broke the whole ClickGUI
+        int instantFps = SERVER_SERVICE.getInstantFPS();
+        float factor = instantFps > 0 ? Math.min(1f, 10f / instantFps) : 1f;
+        currentHeight += (contentHeight - currentHeight) * factor;
+        if (!Float.isFinite(currentHeight)) currentHeight = contentHeight;
         int realContentHeight = 0;
 
         if (expanded) {

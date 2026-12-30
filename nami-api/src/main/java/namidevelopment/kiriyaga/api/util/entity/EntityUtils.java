@@ -54,8 +54,13 @@ public class EntityUtils {
         Vec3 playerPos = MC.player.position();
         List<Entity> all = getEntitiesBase(category);
 
+        // an unbounded range must not evaluate distanceToSqr (it allocates a Vec3 per
+        // entity) - these calls happen for every entity, multiple times, every frame
+        boolean checkRange = range < Double.MAX_VALUE;
+        double rangeSqr = range * range;
+
         return all.stream()
-                .filter(e -> e.distanceToSqr(playerPos) <= range * range)
+                .filter(e -> !checkRange || e.distanceToSqr(playerPos) <= rangeSqr)
                 .filter(e -> extraFilter == null || extraFilter.test(e))
                 .sorted(sortByDistance ? Comparator.comparingDouble(e -> e.distanceToSqr(playerPos)) : (a, b) -> 0)
                 .collect(Collectors.toList());

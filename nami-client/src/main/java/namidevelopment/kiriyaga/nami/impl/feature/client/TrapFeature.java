@@ -25,17 +25,11 @@ public class TrapFeature extends Feature {
     public TrapFeature() {
         super("Trap", "Global configurations for trap features.", FeatureCategory.of("Client"));
 
-        if (!this.isEnabled())
-            this.toggle();
+        setForced(true);
+        setEnabled(true);
 
         delayMilliseconds.setShowCondition(() -> mode.get() == Mode.MS);
         delayTick.setShowCondition(() -> mode.get() == Mode.TICKS);
-    }
-
-    @Override
-    public void onDisable() {
-        if (!this.isEnabled())
-            this.toggle();
     }
 
     public void reset() {

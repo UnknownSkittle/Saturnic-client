@@ -17,8 +17,8 @@ public class LatencyFeature extends Feature implements LatencyFeatureConfig {
 
     public LatencyFeature() {
         super("Latency", "Defines how ping should be calculated.", FeatureCategory.of("Client"), "ping", "SERVICE", "managr", "png");
-        if (!this.isEnabled())
-            this.toggle();
+        setForced(true);
+        setEnabled(true);
 
         smoothingStrength.setShowCondition(() -> mode.get() == Mode.OLD);
         unstableConnectionTimeout.setShowCondition(() -> mode.get() != Mode.OFF);
@@ -43,11 +43,5 @@ public class LatencyFeature extends Feature implements LatencyFeatureConfig {
     @Override
     public int getKeepAliveInterval() {
         return keepAliveInterval.get();
-    }
-
-    @Override
-    public void onDisable(){
-        if (!this.isEnabled())
-            this.toggle();
     }
 }

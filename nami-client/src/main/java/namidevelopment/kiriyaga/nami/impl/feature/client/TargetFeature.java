@@ -62,13 +62,7 @@ public class TargetFeature extends Feature implements TargetFeatureConfig {
 
     public TargetFeature() {
         super("Target", "Allows you to configure target logic.", FeatureCategory.of("Client"), "entity", "entitySERVICE", "enity");
-        if (!this.isEnabled())
-            this.toggle();
-    }
-
-    @Override
-    public void onDisable(){
-        if (!this.isEnabled())
-            this.toggle();
+        setForced(true);
+        setEnabled(true);
     }
 }

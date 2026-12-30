@@ -67,7 +67,7 @@ public class NoInteractFeature extends Feature {
             }
         }
 
-        if (strip.get()) {
+        if (strip.get() && MC.player != null) {
             boolean isMain = MC.player.getMainHandItem().is(ItemTags.AXES) && event.getHand() == InteractionHand.MAIN_HAND;
             boolean isOff = MC.player.getOffhandItem().is(ItemTags.AXES) && event.getHand() == InteractionHand.OFF_HAND;
             if (isMain || isOff) {
@@ -119,7 +119,7 @@ public class NoInteractFeature extends Feature {
             }
         }
 
-        if (strip.get()) {
+        if (strip.get() && MC.player != null) {
             boolean isMain = MC.player.getMainHandItem().is(ItemTags.AXES) && interactPacket.getHand() == InteractionHand.MAIN_HAND;
             boolean isOff = MC.player.getOffhandItem().is(ItemTags.AXES) && interactPacket.getHand() == InteractionHand.OFF_HAND;
 

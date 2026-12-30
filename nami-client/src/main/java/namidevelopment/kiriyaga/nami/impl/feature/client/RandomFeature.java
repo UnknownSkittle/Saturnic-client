@@ -23,7 +23,7 @@ import java.util.Date;
 import static namidevelopment.kiriyaga.api.NamiApi.LOGGER;
 import static namidevelopment.kiriyaga.api.NamiApi.CONFIG_SERVICE;
 
-//@RegisterFeature
+@RegisterFeature
 public class RandomFeature extends Feature {
 
     public final BoolSetting logReceive = addSetting(new BoolSetting("PacketReceiveLog", true));
@@ -34,7 +34,8 @@ public class RandomFeature extends Feature {
     private File receiveFile;
     private File sendFile;
     public RandomFeature() {
-        super("RandomFeature", "Insane tech.", FeatureCategory.of("Client"));
+        super("PacketLogger", "Logs every packet to packet_logs/*.jsonl.", FeatureCategory.of("Client"),
+                "packetlogger", "randomfeature");
     }
 
     @Override

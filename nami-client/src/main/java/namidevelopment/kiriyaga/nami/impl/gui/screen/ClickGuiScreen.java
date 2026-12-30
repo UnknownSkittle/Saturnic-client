@@ -16,7 +16,9 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static namidevelopment.kiriyaga.api.NamiApi.*;
@@ -40,17 +42,80 @@ public class ClickGuiScreen extends NamiScreen {
         refreshPanels();
     }
 
+    @Override
+    protected void init() {
+        super.init();
+        // screen size / gui scale may have changed since the last time we were open
+        refreshPanels();
+    }
+
+    /**
+     * Available space in panel coordinates (the whole screen is drawn scaled by {@link #scale}).
+     * Falls back to the window size while the screen has not been laid out yet.
+     */
+    private int getAvailableWidth() {
+        int width = this.width > 0 ? this.width : guiScaledSize(true);
+        return Math.max(1, (int) (width / Math.max(0.01f, scale)));
+    }
+
+    private int getAvailableHeight() {
+        int height = this.height > 0 ? this.height : guiScaledSize(false);
+        return Math.max(1, (int) (height / Math.max(0.01f, scale)));
+    }
+
+    /**
+     * Window size, or a sane default when the screen is constructed before the
+     * window exists (the ClickGui is instantiated during mod initialization).
+     * {@link #init()} re-runs {@link #refreshPanels()} once the real size is known.
+     */
+    private static int guiScaledSize(boolean width) {
+        if (MC.getWindow() == null) return 427; // classic gui-scaled 640x360 / 854x480 ballpark
+        return width ? MC.getWindow().getGuiScaledWidth() : MC.getWindow().getGuiScaledHeight();
+    }
+
+    private static boolean isHeaderVisible(Point pos, int screenWidth, int screenHeight) {
+        return pos.x + CategoryPanel.WIDTH > 0 && pos.x < screenWidth
+                && pos.y + CategoryPanel.HEADER_HEIGHT > 0 && pos.y < screenHeight;
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     public void refreshPanels() {
         Map<FeatureCategory, Point> oldPositions = new HashMap<>(categoryPositions);
         categoryPositions.clear();
         categoryPanels.clear();
 
-        int startX = 20;
-        int startY = 20;
-
+        List<FeatureCategory> categories = new ArrayList<>();
         for (FeatureCategory category : FeatureCategory.getAll()) {
             if ("hud".equalsIgnoreCase(category.getName())) continue;
-            Point pos = oldPositions.getOrDefault(category, new Point(startX, startY));
+            categories.add(category);
+        }
+
+        int screenWidth = getAvailableWidth();
+        int screenHeight = getAvailableHeight();
+
+        // lay the category columns out in rows so everything stays on screen,
+        // no matter the window size, gui scale or the ClickGui scale setting
+        int marginX = 20;
+        int marginTop = 20;
+        int columnWidth = CategoryPanel.WIDTH + 2;
+        int columns = Math.max(1, (screenWidth - marginX) / columnWidth);
+        int rows = Math.max(1, (categories.size() + columns - 1) / columns);
+        int rowHeight = Math.max(CategoryPanel.HEADER_HEIGHT + 6, (screenHeight - marginTop) / rows);
+
+        for (int i = 0; i < categories.size(); i++) {
+            FeatureCategory category = categories.get(i);
+
+            Point old = oldPositions.get(category);
+            Point pos;
+            if (old != null && isHeaderVisible(old, screenWidth, screenHeight)) {
+                pos = old; // keep user dragged position while it is still reachable
+            } else {
+                pos = new Point(marginX + (i % columns) * columnWidth,
+                        marginTop + (i / columns) * rowHeight);
+            }
             categoryPositions.put(category, pos);
 
             CategoryPanel panel = new CategoryPanel(category.getName());
@@ -60,8 +125,6 @@ public class ClickGuiScreen extends NamiScreen {
             }
 
             categoryPanels.put(category, panel);
-
-            startX += CategoryPanel.WIDTH + 2;
         }
     }
 
@@ -167,8 +230,13 @@ public class ClickGuiScreen extends NamiScreen {
         if (draggingCategory && draggedCategory != null) {
             Point pos = categoryPositions.get(draggedCategory);
             if (pos != null) {
-                pos.x = initialCategoryX + (scaledMouseX - dragStartX);
-                pos.y = initialCategoryY + (scaledMouseY - dragStartY);
+                // keep a strip of the header reachable so a panel can never be lost off screen
+                int screenWidth = getAvailableWidth();
+                int screenHeight = getAvailableHeight();
+                pos.x = clamp(initialCategoryX + (scaledMouseX - dragStartX),
+                        -(CategoryPanel.WIDTH - 12), screenWidth - 12);
+                pos.y = clamp(initialCategoryY + (scaledMouseY - dragStartY),
+                        0, screenHeight - CategoryPanel.HEADER_HEIGHT);
                 return true;
             }
         }

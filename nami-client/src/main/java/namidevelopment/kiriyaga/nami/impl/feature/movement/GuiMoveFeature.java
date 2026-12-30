@@ -70,7 +70,9 @@ public class GuiMoveFeature extends Feature {
         if (!_2b2t.get() || MC == null)
             return;
 
-        if (ev.getPacket() instanceof ClientboundContainerClosePacket packet && packet.getContainerId() == MC.player.inventoryMenu.containerId)
+        if (ev.getPacket() instanceof ClientboundContainerClosePacket packet
+                && MC.player != null
+                && packet.getContainerId() == MC.player.inventoryMenu.containerId)
             ev.cancel();
     }
 

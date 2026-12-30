@@ -31,18 +31,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import static namidevelopment.kiriyaga.api.NamiApi.MC;
 import static namidevelopment.kiriyaga.nami.Nami.*;
 
-//@RegisterFeature
+@RegisterFeature
 public class FunFeature extends Feature {
 
     public final BoolSetting interactDebug = addSetting(new BoolSetting("ShowInteract", false));
-    public final IntSetting ticks = addSetting(new IntSetting("PredictTicksTicks", 3, 1, 20));
-    public final BoolSetting predictSelf = addSetting(new BoolSetting("PredictSelfSelf", false));
+    public final IntSetting ticks = addSetting(new IntSetting("PredictTicks", 3, 1, 20));
+    public final BoolSetting predictSelf = addSetting(new BoolSetting("PredictSelf", false));
     public final BoolSetting predictOthers = addSetting(new BoolSetting("PredictOthers", false));
     public final BoolSetting showBox = addSetting(new BoolSetting("PredictShowBox", false));
     public final BoolSetting showEye = addSetting(new BoolSetting("PredictShowEye", false));
 
     public FunFeature() {
-        super("Fun", ".", FeatureCategory.of("Client"));
+        super("PredictionDebug", "Movement prediction and interact debug overlays.", FeatureCategory.of("Client"),
+                "fun", "predictiondebug");
     }
 
     private final Map<AABB, Integer> interactTargets = new ConcurrentHashMap<>();

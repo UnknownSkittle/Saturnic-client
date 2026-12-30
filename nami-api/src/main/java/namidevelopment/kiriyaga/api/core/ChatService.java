@@ -38,6 +38,13 @@ public class ChatService {
     public final Map<String, MessageSignature> persistentMessages = new HashMap<>();
     public MessageSignature transientSignature = null;
 
+    /**
+     * Optional mirror: every message the client sends is also handed to this
+     * consumer. Used by the in-game CLI screen to capture command output.
+     * Set to null to stop mirroring.
+     */
+    public java.util.function.Consumer<Component> mirror = null;
+
     private final List<Component> allMessages = new ArrayList<>(); // theese are always key == null
 
     public void init(){
@@ -66,6 +73,7 @@ public class ChatService {
             if (MC == null || MC.gui == null || getChatHud() == null) return;
             Component text = prefix ? prefix().copy().append(message) : message;
             getChatHud().addMessage(text);
+            notifyMirror(text);
     }
 
 
@@ -96,6 +104,7 @@ public class ChatService {
 
         chatHud.addMessage(text, signature, indicator);
         persistentMessages.put(key, signature);
+        notifyMirror(text);
     }
 
     public void sendTransient(String message) {
@@ -126,6 +135,17 @@ public class ChatService {
 
         chatHud.addMessage(text, signature, indicator);
         transientSignature = signature;
+        notifyMirror(text);
+    }
+
+    private void notifyMirror(Component text) {
+        if (mirror != null) {
+            try {
+                mirror.accept(text);
+            } catch (Exception ignored) {
+                // a broken mirror must never break chat
+            }
+        }
     }
 
     public void removePersistent(String key) {

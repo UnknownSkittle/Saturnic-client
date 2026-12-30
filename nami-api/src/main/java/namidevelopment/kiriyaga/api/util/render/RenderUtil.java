@@ -172,11 +172,25 @@ public class RenderUtil {
     }
 
     public static Vec3 project(Vec3 vec3d) {
+        return project(vec3d, getViewport());
+    }
+
+    /** Current GL viewport (origin bottom left, framebuffer pixels). */
+    public static int[] getViewport() {
+        int[] viewport = new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        return viewport;
+    }
+
+    /**
+     * Same as {@link #project(Vec3)} but reuses a viewport that the caller queried once,
+     * instead of doing a GL round trip per point.
+     */
+    public static Vec3 project(Vec3 vec3d, int[] viewport) {
         vec3d = cameraTransform(vec3d);
 
         int displayHeight = MC.getWindow().getHeight();
-        int[] viewport = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+
         Vector3f target = new Vector3f();
 
         Vector4f transformedCoordinates = new Vector4f((float) vec3d.x, (float) vec3d.y, (float) vec3d.z, 1.f).mul(POSITION_MATRIX);

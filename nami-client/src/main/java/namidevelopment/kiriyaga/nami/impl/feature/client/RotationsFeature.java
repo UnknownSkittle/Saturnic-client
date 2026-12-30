@@ -27,8 +27,8 @@ public class RotationsFeature extends Feature implements RotationsFeatureConfig 
 
     public RotationsFeature() {
         super("Rotations", "Client rotations configuration.", FeatureCategory.of("Client"), "rotate", "rotationSERVICE", "roate", "toationSERVICE");
-        if (!this.isEnabled())
-            this.toggle();
+        setForced(true);
+        setEnabled(true);
 //        jitterSpeed.setShowCondition(() -> jitterAmount.get()>0);
 //        jitterMaxYaw.setShowCondition(() -> jitterAmount.get() > 0);
 //        jitterMaxPitch.setShowCondition(() -> jitterAmount.get() > 0);
@@ -42,12 +42,6 @@ public class RotationsFeature extends Feature implements RotationsFeatureConfig 
 //        jitterSpeed.setShow(false);
 //        jitterMaxYaw.setShow(false);
 //        jitterMaxPitch.setShow(false);
-    }
-
-    @Override
-    public void onDisable(){
-        if (!this.isEnabled())
-            this.toggle();
     }
 
     @Override

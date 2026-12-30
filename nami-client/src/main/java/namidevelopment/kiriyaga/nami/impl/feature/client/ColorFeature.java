@@ -28,15 +28,9 @@ public class ColorFeature extends Feature implements ColorFeatureConfig {
 
     public ColorFeature() {
         super("Color", "Customizes color scheme.", FeatureCategory.of("Client"), "colr", "c", "colors", "clitor");
-        if (!this.isEnabled())
-            this.toggle();
+        setForced(true);
+        setEnabled(true);
         rainbowSpeed.setShowCondition(() -> rainbowEnabled.get());
-    }
-
-    @Override
-    public void onDisable() {
-        if (!this.isEnabled())
-            this.toggle();
     }
 
     private int getAlpha255() {

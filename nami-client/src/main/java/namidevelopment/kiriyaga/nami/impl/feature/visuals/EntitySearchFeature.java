@@ -10,6 +10,7 @@ import namidevelopment.kiriyaga.api.model.setting.BoolSetting;
 import namidevelopment.kiriyaga.api.model.setting.WhitelistSetting;
 import namidevelopment.kiriyaga.api.util.ColorUtils;
 import namidevelopment.kiriyaga.api.util.entity.EntityUtils;
+import namidevelopment.kiriyaga.api.util.entity.HostileUtils;
 import namidevelopment.kiriyaga.api.util.render.RenderUtil;
 import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
 import net.minecraft.world.entity.Entity;
@@ -67,9 +68,10 @@ public class EntitySearchFeature extends Feature {
         if (entity instanceof Player) {
             return FEATURE_SERVICE.getStorage().getByClass(ColorFeature.class).getStyledGlobalColor();
         }
-        if (EntityUtils.getEntities(EntityUtils.EntityTypeCategory.PASSIVE).contains(entity)) return ColorUtils.COLOR_PASSIVE;
-        if (EntityUtils.getEntities(EntityUtils.EntityTypeCategory.NEUTRAL).contains(entity)) return ColorUtils.COLOR_NEUTRAL;
-        if (EntityUtils.getEntities(EntityUtils.EntityTypeCategory.HOSTILE).contains(entity)) return ColorUtils.COLOR_HOSTILE;
+        // O(1) predicates, see ESPFeature.getColorForEntity for why
+        if (HostileUtils.isPassive(entity)) return ColorUtils.COLOR_PASSIVE;
+        if (HostileUtils.isNeutral(entity)) return ColorUtils.COLOR_NEUTRAL;
+        if (HostileUtils.isHostile(entity)) return ColorUtils.COLOR_HOSTILE;
         if (entity instanceof ItemEntity) return ColorUtils.COLOR_ITEM;
         return Color.WHITE;
     }
