@@ -73,6 +73,12 @@ Global client-side configuration modules.
 | Module | Description |
 | --- | --- |
 | AirJump | Allows jumping while in air on key press. |
+| GhostRun | Record and replay movement runs as translucent ghosts, showing distance ahead/behind. |
+| ModuleConflicts | HUD showing which modules requested rotation or input this tick, which won, and which were overridden. |
+| RoadRadar | Scans loaded chunks ahead for holes and obstructions on your flight line, showing distance and optionally stopping before impact. |
+| PointOfNoReturn | Estimates remaining elytra range based on durability, rockets and consumption, warns when cannot return. |
+| LagSentinel | Detects server lag and pauses movement modules before rubberband, then resumes them. |
+| SetbackMap | Records setback locations and speeds per server, optionally lowers speed cap near them. |
 | AntiAim | Makes you spin. |
 | AutoJump | Automatically jumps. |
 | AutoWalk | Automatically walks forward. |
