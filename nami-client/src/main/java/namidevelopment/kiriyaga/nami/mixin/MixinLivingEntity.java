@@ -4,7 +4,9 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import namidevelopment.kiriyaga.api.event.impl.GlidingEvent;
 import namidevelopment.kiriyaga.nami.impl.feature.client.RotationsFeature;
+import namidevelopment.kiriyaga.api.model.feature.Feature;
 import namidevelopment.kiriyaga.nami.impl.feature.movement.HighJumpFeature;
+import namidevelopment.kiriyaga.nami.impl.feature.movement.ElytraFlyFeature;
 import namidevelopment.kiriyaga.nami.impl.feature.exploits.NoJumpDelayFeature;
 import namidevelopment.kiriyaga.nami.impl.feature.movement.NoLevitationFeature;
 import namidevelopment.kiriyaga.nami.mixininterface.ILivingEntity;
@@ -72,6 +74,45 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
 
         if (ev.isCancelled())
             cir.setReturnValue(true);
+    }
+
+    @Inject(at = @At("TAIL"), method = "isFallFlying()Z", cancellable = true)
+    private void isFallFlyingTail(CallbackInfoReturnable<Boolean> cir) {
+        // Only process for local player with ElytraBounce enabled
+        if (MC.player == null || MC.player != (Object) this) return;
+
+        // Check if ElytraFlyFeature (ElytraBounce) is enabled
+        ElytraFlyFeature elytraBounce = null;
+        for (Feature f : FEATURE_SERVICE.getStorage().getAll()) {
+            if (f instanceof ElytraFlyFeature) {
+                elytraBounce = (ElytraFlyFeature) f;
+                break;
+            }
+        }
+        if (elytraBounce == null || !elytraBounce.isEnabled()) return;
+
+        // Remember previous gliding state to detect landing
+        boolean wasGliding = elytraBounce.wasGliding;
+        boolean isNowGliding = cir.getReturnValue();
+
+        // Handle landing transition (true -> false)
+        if (wasGliding && !isNowGliding) {
+            // Player just landed while gliding - trigger bounce reset
+            elytraBounce.onLandingWhileGliding();
+        }
+
+        // Update gliding state
+        elytraBounce.wasGliding = isNowGliding;
+
+        // Debug logging per tick
+        if (elytraBounce.debugMode.get()) {
+            System.out.println("[ElytraBounce]Tick: onGround=" + MC.player.onGround() + 
+                ", isFallFlying=" + isNowGliding + 
+                ", ySpeed=" + MC.player.getDeltaMovement().y + 
+                ", horizSpeed=" + Math.sqrt(MC.player.getDeltaMovement().x * MC.player.getDeltaMovement().x + MC.player.getDeltaMovement().z * MC.player.getDeltaMovement().z) + 
+                ", jumpTick=" + (MC.options != null && MC.options.keyJump.isDown() ? 1 : 0) + 
+                ", packetsSent=" + elytraBounce.packetCount);
+        }
     }
 
     @Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)

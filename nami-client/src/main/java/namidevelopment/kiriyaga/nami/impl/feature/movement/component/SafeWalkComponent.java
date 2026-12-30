@@ -87,7 +87,8 @@ public class SafeWalkComponent {
             }
         }
 
-        if (closestBlock == null) return true;
+        // No block edge nearby: there is nothing to walk against, so do not force sneaking.
+        if (closestBlock == null) return false;
 
         double centerX = closestBlock.getX() + 0.5;
         double centerZ = closestBlock.getZ() + 0.5;
