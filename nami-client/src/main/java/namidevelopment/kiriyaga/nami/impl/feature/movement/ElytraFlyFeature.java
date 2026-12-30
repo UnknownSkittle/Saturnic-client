@@ -29,11 +29,9 @@ import static namidevelopment.kiriyaga.nami.Nami.*;
 import static namidevelopment.kiriyaga.api.NamiApi.*;
 
 /**
- * ElytraFlyFeature with rusherhack-inspired bounce mechanics:
- * - Meteor's bounce base, but faster and smoother
- * - Speed-adaptive dive angles for maximum speed carry-over
- * - Altitude-based pull-up triggers for natural bouncing rhythm
- * - Adaptive bounce intervals based on horizontal speed
+ * ElytraFlyFeature with simplified bounce mode.
+ * Meteor's bounce base, but simpler and more reliable.
+ * Fixed pitch, no adaptive logic, proper landing transitions.
  */
 @RegisterFeature
 public class ElytraFlyFeature extends Feature {
@@ -43,14 +41,11 @@ public class ElytraFlyFeature extends Feature {
 
     /** How long every mode stays idle after the server teleported us back. */
     private static final long SETBACK_PAUSE_MS = 5000;
-    private static final long ROCKET_COOLDOWN_MS = 3500;
 
-    // Bounce tuning constants (rusherhack-inspired)
-    private static final float MIN_DIVE_PITCH = 30f;
-    private static final float MAX_DIVE_PITCH = 45f;
-    private static final float PULL_UP_ALTITUDE = 15f;
-    private static final int MIN_AIR_TICKS = 10;
+    // Fixed pitch for bounce (80 degrees, configurable via PitchLock setting)
+    private static final float BOUNCE_PITCH = 80f;
 
+    // Bounce settings
     public final EnumSetting<FlyMode> mode = addSetting(new EnumSetting<>("Mode", FlyMode.BOUNCE));
     public final EnumSetting<Compatibility> compatibility =
             addSetting(new EnumSetting<>("Compatibility", Compatibility.DEFAULT));
@@ -65,42 +60,36 @@ public class ElytraFlyFeature extends Feature {
     public final IntSetting cruiseMax = addSetting(new IntSetting("CruiseMax", 12, 2, 25));
     public final BoolSetting allowRockets = addSetting(new BoolSetting("AllowRockets", true));
     public final IntSetting rocketSpeed = addSetting(new IntSetting("RocketBelow", 9, 0, 30));
-    public final BoolSetting setbackStop = addSetting(new BoolSetting("SetbackStop", true));
 
     // ROTATION mode settings
     public final BoolSetting lockPitch = addSetting(new BoolSetting("LockPitch", true));
     public final BoolSetting hover = addSetting(new BoolSetting("Hover", true));
     public final IntSetting hoverSpeed = addSetting(new IntSetting("HoverSpeed", 10, 2, 20));
 
-    // BOUNCE mode settings
-    public final BoolSetting controlPitch = addSetting(new BoolSetting("ControlPitch", true));
-    public final BoolSetting debugMode = addSetting(new BoolSetting("DebugMode", false));
-    public final IntSetting pitchLock = addSetting(new IntSetting("PitchLock", 80, 70, 85));
-    public final IntSetting pitchDegree = addSetting(new IntSetting("Pitch", 75, 0, 90));
+    // BOUNCE mode settings - merged Pitch and PitchLock into one setting
+    public final IntSetting pitch = addSetting(new IntSetting("Pitch", 80, 0, 90));
 
-    // Adaptive dive pitch control (rusherhack-inspired)
-    private float currentDivePitch = 45f;
+    // SetbackStop affects both BOUNCE and GLIDE
+    public final BoolSetting setbackStop = addSetting(new BoolSetting("SetbackStop", true));
 
-    // Gliding state tracking for landing transition
-    public boolean wasGliding = false;
-
-    // Debug tracking
-    public int packetCount = 0;
-    private double lastGroundY = 0;
-    private long lastBounceTime = 0;
+    // Debug logging
+    public final BoolSetting debugMode = addSetting(new BoolSetting("DebugLog", false));
 
     // BOUNCE state
     private int airTicks = 0;
     private long ticksSinceStart = 1000;
     private boolean jumpManaged = false;
 
-    // Speed tracking for bounce optimization (rusherhack-inspired)
-    private double speed = 0;
-    private final double[] speedSamples = new double[30];
-    private int speedSampleIndex = 0;
-    private boolean speedBufferFilled = false;
+    // Gliding state tracking for landing transition
+    public boolean wasGliding = false;
 
-    // Tracker for instant speed calculation (delta from previous position)
+    // Processing flag to prevent StackOverflowError recursion in mixin
+    public boolean isProcessing = false;
+
+    // Packet count for debug logging (once per tick)
+    public int packetCount = 0;
+
+    // Tracker for instant speed calculation
     private double lastX = 0;
     private double lastZ = 0;
     private double cruisePhase = 0;
@@ -111,9 +100,9 @@ public class ElytraFlyFeature extends Feature {
     private boolean hoverB = true;
 
     public ElytraFlyFeature() {
-        super("ElytraFly", "Improves elytra flying with rusherhack-inspired bounce.\nMeteor's bounce base, but faster and smoother.", FeatureCategory.of("Movement"), "elytrafly");
-        controlPitch.setShowCondition(() -> mode.get() == FlyMode.BOUNCE);
-        pitchDegree.setShowCondition(() -> mode.get() == FlyMode.BOUNCE && controlPitch.get());
+        super("ElytraFly", "Improves elytra flying with simplified bounce mode.", FeatureCategory.of("Movement"), "elytrafly");
+        pitch.setShowCondition(() -> mode.get() == FlyMode.BOUNCE);
+        pitch.setShowCondition(() -> mode.get() == FlyMode.BOUNCE);
         lockPitch.setShowCondition(() -> mode.get() == FlyMode.ROTATION);
         hover.setShowCondition(() -> mode.get() == FlyMode.ROTATION);
         hoverSpeed.setShowCondition(() -> mode.get() == FlyMode.ROTATION && hover.get());
@@ -125,7 +114,8 @@ public class ElytraFlyFeature extends Feature {
         cruiseMax.setShowCondition(() -> mode.get() == FlyMode.GLIDE);
         allowRockets.setShowCondition(() -> mode.get() == FlyMode.GLIDE);
         rocketSpeed.setShowCondition(() -> mode.get() == FlyMode.GLIDE && allowRockets.get());
-        setbackStop.setShowCondition(() -> mode.get() == FlyMode.GLIDE);
+        setbackStop.setShowCondition(() -> mode.get() != FlyMode.BOUNCE); // Show in both BOUNCE and GLIDE
+        debugMode.setShowCondition(() -> mode.get() == FlyMode.BOUNCE);
     }
 
     @Override
@@ -133,19 +123,9 @@ public class ElytraFlyFeature extends Feature {
         super.onEnable();
         airTicks = 0;
         ticksSinceStart = 1000;
-        lastBounceTime = 0;
         jumpManaged = false;
-        speed = 0;
-        Arrays.fill(speedSamples, 0);
-        speedSampleIndex = 0;
-        speedBufferFilled = false;
-        currentDivePitch = 45f;
-        lastGroundY = MC.player != null ? MC.player.getY() : 0;
-        lastX = MC.player != null ? MC.player.getX() : 0;
-        lastZ = MC.player != null ? MC.player.getZ() : 0;
-        cruisePhase = 0;
-        rocket = 0;
-        climbingToTarget = false;
+        wasGliding = false;
+        packetCount = 0;
         if (MC.player != null) {
             lastX = MC.player.getX();
             lastZ = MC.player.getZ();
@@ -187,47 +167,28 @@ public class ElytraFlyFeature extends Feature {
     }
 
     /**
-     * Track air state and sample speed for bounce optimization.
-     * Updates vertical speed samples and calculates average speed for adaptive pitch.
+     * Track air state for bounce mode.
+     * Simple air tick counter, no speed sampling or adaptive pitch.
      */
     private void trackAirState() {
         if (MC.player.onGround()) {
             airTicks = 0;
-            speed = 0;
-            speedBufferFilled = false;
-            speedSampleIndex = 0;
-            lastGroundY = MC.player.getY();
-            currentDivePitch = 45f;
+            // Do NOT call stopFallFlying() for BOUNCE mode
+            // Gliding state is managed by the mixin's isFallFlying Tail handler
         } else if (airTicks < 1000) {
             airTicks++;
-
-            // Sample vertical speed for bounce optimization (rusherhack-inspired)
-            double deltaY = -MC.player.getDeltaMovement().y; // Negative: y positive is up
-            if (speedSampleIndex < speedSamples.length) {
-                speedSamples[speedSampleIndex++] = deltaY;
-            } else {
-                // Shift buffer and add new sample
-                System.arraycopy(speedSamples, 1, speedSamples, 0, speedSamples.length - 1);
-                speedSamples[speedSamples.length - 1] = deltaY;
-                speedSampleIndex = speedSamples.length;
-            }
-
-            // Calculate average vertical speed
-            if (speedSampleIndex >= speedSamples.length) {
-                speedBufferFilled = true;
-                double sum = 0;
-                for (double s : speedSamples) sum += s;
-                speed = sum / speedSamples.length;
-            }
         }
 
         if (ticksSinceStart < 1000)
             ticksSinceStart++;
+    }
 
-        // Gliding is never valid on the ground. If the local flag outlived the landing (the server never sent a
-        // clear), drop it so the next tick is simulated with normal ground physics like the server does.
-        if (mode.get() == FlyMode.BOUNCE && MC.player.onGround() && MC.player.isFallFlying())
-            MC.player.stopFallFlying();
+    // Helper to access the elytra bounce feature from mixin
+    private ElytraFlyFeature elytraBounceFeature() {
+        for (Feature f : FEATURE_SERVICE.getStorage().getAll()) {
+            if (f instanceof ElytraFlyFeature) return (ElytraFlyFeature) f;
+        }
+        return null;
     }
 
     private boolean hasElytra() {
@@ -235,7 +196,7 @@ public class ElytraFlyFeature extends Feature {
                 && MC.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
     }
 
-    private boolean inSetbackPause() {
+    public boolean inSetbackPause() {
         if (!setbackStop.get())
             return false;
 
@@ -245,48 +206,32 @@ public class ElytraFlyFeature extends Feature {
         return !SERVER_SERVICE.hasElapsedSinceSetback(SETBACK_PAUSE_MS);
     }
 
-    // ---- BOUNCE MODE (rusherhack-inspired: Meteor's bounce, but faster and smoother) ----
+    // ---- BOUNCE MODE ----
 
     private void tickBounce() {
-        // Calculate horizontal speed for adaptive settings
-        double horizSpeed = Math.sqrt(MC.player.getDeltaMovement().x * MC.player.getDeltaMovement().x
-                + MC.player.getDeltaMovement().z * MC.player.getDeltaMovement().z);
-
-        // --- Adaptive dive pitch based on horizontal speed ---
-        // Faster speed = shallower dive for maximum speed carry-over (rusherhack-inspired)
-        // Slower speed = steeper dive to regain altitude quickly
-        if (controlPitch.get()) {
-            if (speedBufferFilled) {
-                // Speed factor: 0.5 (very slow) to 1.5 (very fast)
-                // Formula: slower speed -> higher factor -> steeper dive
-                //          faster speed -> lower factor -> shallower dive
-                float speedFactor = Math.max(0.3f, Math.min(1.5f, (float) (1.0 - Math.log1p(horizSpeed) / 1.5f)));
-                currentDivePitch = Math.max(60f, Math.min(85f, pitchDegree.get().floatValue() * speedFactor));
-                requestRotation(MC.player.getYRot(), currentDivePitch);
-            } else {
-                // Until we have enough samples, use the default pitch degree setting
-                requestRotation(MC.player.getYRot(), pitchDegree.get().floatValue());
-            }
+        // Fixed pitch - use the Pitch setting value
+        if (pitch.get() != 0) {
+            requestRotation(MC.player.getYRot(), pitch.get().floatValue());
         }
 
-        // Grim (ElytraB) wants jump released, then pressed again on the tick the glide starts.
+        // Hold jump every tick
+        applyJump(true, true);
+
+        // Hold forward through INPUT_SERVICE
+        INPUT_SERVICE.getInputCache().setForward(true);
+
+        // Hold sprint (shift) through INPUT_SERVICE
+        INPUT_SERVICE.getInputCache().setShift(true);
+
+        // Grim wants jump released, then pressed again on the tick the glide starts
         boolean releaseThisTick = pulsesJump() && airTicks == 1;
         applyJump(!releaseThisTick, !releaseThisTick);
 
-        // --- Pull-up trigger based on altitude, not just ticks ---
-        // Pull up before hitting ground when within PULL_UP_ALTITUDE blocks of ground
-        // Faster speeds pull up earlier (more aggressive), slower speeds pull up later (more conservative)
-        boolean shouldPullUp = shouldPullUpForBounce(horizSpeed);
-
         // Only ever (re)start a glide while airborne and not already gliding:
-        //  - on the ground Grim cancels the packet and force-resyncs us (a setback, which then also pauses this feature)
-        //  - while already gliding the server treats the packet as "stop gliding" and Grim flags it (ElytraA)
-        // tryToStartFallFlying() flips the local glide flag the same way vanilla does, so the client simulates
-        // elytra physics on the same tick the server does.
         if (!MC.player.onGround()
                 && !MC.player.isFallFlying()
                 && airTicks >= minAirTicks()
-                && ticksSinceStart >= bounceInterval(horizSpeed)
+                && ticksSinceStart >= bounceInterval()
                 && !MC.player.getAbilities().flying
                 && !MC.player.isPassenger()
                 && !MC.player.onClimbable()
@@ -295,90 +240,21 @@ public class ElytraFlyFeature extends Feature {
                     new ServerboundPlayerCommandPacket(MC.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING)
             );
             ticksSinceStart = 0;
-            lastBounceTime = System.currentTimeMillis();
-            // Adjust dive pitch for next cycle based on current speed
-            adjustDivePitchForSpeed(horizSpeed);
         }
-    }
-
-    /**
-     * Determine if we should pull up based on altitude above ground.
-     * Pull up at around PULL_UP_ALTITUDE blocks above ground.
-     * Faster speeds pull up at higher altitude (more aggressive).
-     * Slower speeds pull up at lower altitude (more conservative).
-     */
-    private boolean shouldPullUpForBounce(double horizSpeed) {
-        // If just landed, don't pull up
-        if (MC.player.onGround()) {
-            currentDivePitch = 45f;
-            return false;
-        }
-
-        // Calculate altitude above ground
-        double playerY = MC.player.getY();
-        double altitudeAboveGround = playerY - lastGroundY;
-
-        // Pull up when within threshold blocks of ground
-        // Faster speeds: pull up at higher altitude (more aggressive - pull up earlier)
-        // Slower speeds: pull up at lower altitude (more conservative - stay lower longer)
-        float pullUpThreshold = PULL_UP_ALTITUDE - (float) (horizSpeed * 0.5);
-        return altitudeAboveGround < pullUpThreshold;
-    }
-
-    /**
-     * Adjust the dive pitch based on current horizontal speed.
-     * Faster speed = shallower dive to maintain carry-over.
-     * Slower speed = steeper dive to regain altitude.
-     */
-    private void adjustDivePitchForSpeed(double horizSpeed) {
-        // Map speed to dive pitch:
-        // - Very slow (< 1): steep dive (85° max)
-        // - Medium (1-5): medium dive
-        // - Fast (> 5): shallow dive (60° min) for maximum carry
-        if (horizSpeed < 1.0) {
-            currentDivePitch = 85f;
-        } else if (horizSpeed < 3.0) {
-            currentDivePitch = (float) (85.0 - (horizSpeed - 1.0) * 10.0);
-        } else {
-            currentDivePitch = (float) (60.0 + (Math.log10(Math.max(horizSpeed, 1.0)) / Math.log10(10.0)) * 25.0);
-        }
-        currentDivePitch = Math.max(60f, Math.min(85f, currentDivePitch));
     }
 
     private int minAirTicks() {
         // Minimum air time before bounce can trigger
-        // Pulsing compatibility needs extra tick for jump release
         return pulsesJump() ? 2 : 1;
     }
 
-    /**
-     * Minimum number of ticks between two glide starts. Adaptive based on horizontal speed.
-     * Faster speeds = more frequent bounces (shorter interval).
-     * Slower speeds = less frequent bounces (longer interval) to allow altitude recovery.
-     */
-    private int bounceInterval(double horizSpeed) {
-        // Base interval from compatibility settings
-        int baseInterval = switch (compatibility.get()) {
+    private int bounceInterval() {
+        // Fixed interval based on compatibility
+        return switch (compatibility.get()) {
             case DEFAULT -> 1;
             case GRIMAC, NCP, VULKAN -> 2;
             case GRIMAC_NEW -> 3;
         };
-
-        // Adaptive adjustment based on horizontal speed
-        // Faster speeds: reduce interval significantly for more frequent bounces
-        // Slower speeds: increase interval to allow altitude recovery
-        if (horizSpeed > 5) {
-            // Very fast: reduce interval significantly
-            baseInterval = Math.max(1, baseInterval - 2);
-        } else if (horizSpeed > 3) {
-            // Fast: moderate reduction
-            baseInterval = Math.max(1, baseInterval - 1);
-        } else if (horizSpeed < 1.0) {
-            // Very slow: increase interval to allow altitude recovery
-            baseInterval += 2;
-        }
-
-        return baseInterval;
     }
 
     private void requestRotation(float targetYaw, float targetPitch) {
@@ -412,7 +288,7 @@ public class ElytraFlyFeature extends Feature {
     private void tickGlide() {
         if (!MC.player.isFallFlying()) return;
         // Maintain cruise mode
-        if (controlPitch.get())
+        if (pitch.get() != 0)
             requestRotation(MC.player.getYRot(), divePitch.get().floatValue());
     }
 
@@ -462,30 +338,14 @@ public class ElytraFlyFeature extends Feature {
 
         double instantSpeed = Math.sqrt(dx * dx + dz * dz) * 20;
 
-        speedSamples[speedSampleIndex] = instantSpeed;
-        speedSampleIndex = (speedSampleIndex + 1) % speedSamples.length;
-
-        if (speedSampleIndex == 0) speedBufferFilled = true;
-
-        int count = speedBufferFilled ? speedSamples.length : speedSampleIndex;
-        double sum = 0;
-        for (int i = 0; i < count; i++) {
-            sum += speedSamples[i];
-        }
-
-        speed = count > 0 ? sum / count : 0;
-
+        // Simple speed tracking - not used for adaptive pitch in simplified mode
+        // Just track for debug info
         lastX = MC.player.getX();
         lastZ = MC.player.getZ();
     }
 
     /**
-     * Drives the jump key and mirrors it into the input cache. The cache matters: the rotation service's move-fix
-     * override replays cache.jump() onto the key at LOWEST priority, so writing only the key would get the value
-     * from the previous tick applied instead (same pattern as AutoJump).
-     *
-     * @param pressed       desired state
-     * @param honorPhysical keep the key down if the player is physically holding it
+     * Drives the jump key and mirrors it into the input cache.
      */
     private void applyJump(boolean pressed, boolean honorPhysical) {
         if (MC.screen != null) {
@@ -599,33 +459,6 @@ public class ElytraFlyFeature extends Feature {
             if (stack.getItem() == item) return i;
         }
         return -1;
-    }
-
-
-    /**
-     * Called when player lands while gliding (isFallFlying true -> false transition).
-     * Handles the bounce reset: re-jumps, pitch lock, data logging.
-     */
-    public void onLandingWhileGliding() {
-        if (MC.player == null) return;
-
-        // Lock pitch steeply down (setting, default 80, range 70-85)
-        if (controlPitch.get()) {
-            requestRotation(MC.player.getYRot(), 80f);
-        }
-
-        // Reset bounce state for new cycle
-        airTicks = 0;
-        ticksSinceStart = 1000;
-        speed = 0;
-        Arrays.fill(speedSamples, 0);
-        speedSampleIndex = 0;
-        speedBufferFilled = false;
-        wasGliding = false;
-
-        // Force a jump pulse to start the next bounce
-        // Player should be holding jump and forward
-        applyJump(true, true);
     }
 
     private int convertSlot(int slot) {

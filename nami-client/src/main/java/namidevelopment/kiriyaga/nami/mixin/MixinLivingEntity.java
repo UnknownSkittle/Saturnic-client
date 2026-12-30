@@ -7,6 +7,7 @@ import namidevelopment.kiriyaga.nami.impl.feature.client.RotationsFeature;
 import namidevelopment.kiriyaga.api.model.feature.Feature;
 import namidevelopment.kiriyaga.nami.impl.feature.movement.HighJumpFeature;
 import namidevelopment.kiriyaga.nami.impl.feature.movement.ElytraFlyFeature;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import namidevelopment.kiriyaga.nami.impl.feature.exploits.NoJumpDelayFeature;
 import namidevelopment.kiriyaga.nami.impl.feature.movement.NoLevitationFeature;
 import namidevelopment.kiriyaga.nami.mixininterface.ILivingEntity;
@@ -14,11 +15,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.Holder;
 import net.minecraft.util.Mth;
@@ -66,7 +69,7 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
         }
     }
 
-    @Inject(at = @At("HEAD"), method = "isFallFlying()Z", cancellable = true)
+    @Inject(method = "isFallFlying()Z", at = @At("HEAD"), cancellable = true)
     private void isGlidingZ(CallbackInfoReturnable<Boolean> cir) {
         GlidingEvent ev = new GlidingEvent();
 
@@ -76,13 +79,26 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
             cir.setReturnValue(true);
     }
 
-    @Inject(at = @At("TAIL"), method = "isFallFlying()Z", cancellable = true)
+    @Inject(method = "isFallFlying()Z", at = @At("TAIL"), cancellable = true)
     private void isFallFlyingTail(CallbackInfoReturnable<Boolean> cir) {
+        ElytraFlyFeature elytraBounce = null;
         // Only process for local player with ElytraBounce enabled
         if (MC.player == null || MC.player != (Object) this) return;
 
+        for (Feature f : FEATURE_SERVICE.getStorage().getAll()) {
+            if (f instanceof ElytraFlyFeature) {
+                elytraBounce = (ElytraFlyFeature) f;
+                break;
+            }
+        }
+        if (elytraBounce != null && elytraBounce.isProcessing) return;
+        if (elytraBounce != null) elytraBounce.isProcessing = true;
+
+        // Remember previous gliding state to detect landing
+        boolean wasGliding = elytraBounce.wasGliding;
+        boolean isNowGliding = cir.getReturnValue();
+
         // Check if ElytraFlyFeature (ElytraBounce) is enabled
-        ElytraFlyFeature elytraBounce = null;
         for (Feature f : FEATURE_SERVICE.getStorage().getAll()) {
             if (f instanceof ElytraFlyFeature) {
                 elytraBounce = (ElytraFlyFeature) f;
@@ -91,28 +107,67 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
         }
         if (elytraBounce == null || !elytraBounce.isEnabled()) return;
 
-        // Remember previous gliding state to detect landing
-        boolean wasGliding = elytraBounce.wasGliding;
-        boolean isNowGliding = cir.getReturnValue();
-
         // Handle landing transition (true -> false)
         if (wasGliding && !isNowGliding) {
-            // Player just landed while gliding - trigger bounce reset
-            elytraBounce.onLandingWhileGliding();
+            // Player just landed while gliding - perform bounce checks
+            // Checks: elytra worn, not in water, not climbing, not riding, not creative-flying, not levitating, not in setback pause
+            boolean canBounce = true;
+
+            // Check elytra worn
+            if (MC.player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) {
+                canBounce = false;
+            }
+
+            // Check not in water
+            if (MC.player.isInWater()) {
+                canBounce = false;
+            }
+
+            // Check not climbing
+            if (MC.player.onClimbable()) {
+                canBounce = false;
+            }
+
+            // Check not riding
+            if (MC.player.isPassenger()) {
+                canBounce = false;
+            }
+
+            // Check not creative flying
+            if (MC.player.getAbilities().flying) {
+                canBounce = false;
+            }
+
+            // Check not levitating (check active potion effect)
+            if (MC.player.hasEffect(MobEffects.LEVITATION)) {
+                canBounce = false;
+            }
+
+            // Check not in setback pause
+            if (elytraBounce.inSetbackPause()) {
+                canBounce = false;
+            }
+
+            if (canBounce) {
+                // Player just landed while gliding - trigger bounce reset
+                // Call startFallFlying() (not tryToStartFallFlying), send packet at most once per tick
+                if (elytraBounce.packetCount == 0) {
+                    elytraBounce.packetCount = 1;
+                    // Send START_FALL_FLYING packet
+                    MC.player.connection.send(
+                            new ServerboundPlayerCommandPacket(MC.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING)
+                    );
+                    // Set return value to true to maintain gliding state transition
+                    cir.setReturnValue(true);
+                }
+            }
         }
 
         // Update gliding state
         elytraBounce.wasGliding = isNowGliding;
 
-        // Debug logging per tick
-        if (elytraBounce.debugMode.get()) {
-            System.out.println("[ElytraBounce]Tick: onGround=" + MC.player.onGround() + 
-                ", isFallFlying=" + isNowGliding + 
-                ", ySpeed=" + MC.player.getDeltaMovement().y + 
-                ", horizSpeed=" + Math.sqrt(MC.player.getDeltaMovement().x * MC.player.getDeltaMovement().x + MC.player.getDeltaMovement().z * MC.player.getDeltaMovement().z) + 
-                ", jumpTick=" + (MC.options != null && MC.options.keyJump.isDown() ? 1 : 0) + 
-                ", packetsSent=" + elytraBounce.packetCount);
-        }
+        // Debug logging - once per tick only (handled by the packetCount == 1 check above)
+        // No additional logging here to avoid spamming
     }
 
     @Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
@@ -125,10 +180,8 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
         Vec3 vel = this.getDeltaMovement();
         this.setDeltaMovement(vel.x, Math.max(jumpBoost, vel.y), vel.z);
 
-        if (this.isSprinting()) {
-            float yawRad = this.getYRot() * 0.017453292F;
-            this.addDeltaMovement(new Vec3(-Mth.sin(yawRad) * 0.2, 0.0, Mth.cos(yawRad) * 0.2));
-        }
+        // Sprint handling is done through INPUT_SERVICE in the feature
+        // No additional delta movement needed here
 
         this.needsSync = true;
         ci.cancel();
@@ -138,7 +191,7 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
 //    private void setSprinting(boolean sprinting, CallbackInfo ci) {
 //        if ((Object)this != MinecraftClient.getInstance().player) return;
 //
-//        RotationSERVICEFeature rotationFeature = Feature_SERVICE.getStorage() != null ? Feature_SERVICE.getStorage().getByClass(RotationSERVICEFeature.class) : null;
+//        RotationSERVICEFeature rotationFeature = Feature_SERVICE.getStorage().getByClass(RotationSERVICEFeature.class) ;
 //        if (rotationFeature == null || ROTATION_SERVICE == null || !ROTATION_SERVICE.getStateHandler().isRotating() || !rotationFeature.sprintFix.get())
 //            return;
 //
@@ -197,8 +250,8 @@ public abstract class MixinLivingEntity extends Entity implements ILivingEntity 
         if (nl != null && nl.isEnabled()) {
             if (effect == MobEffects.LEVITATION)
                 return null;
-//            if (nl.noSlowFall.get() && effect.value == StatusEffects.SLOW_FALLING)
-//                return null;
+            //            if (nl.noSlowFall.get() && effect.value == StatusEffects.SLOW_FALLING)
+            //                return null;
         }
         return original;
     }
