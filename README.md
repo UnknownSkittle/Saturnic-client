@@ -1,86 +1,110 @@
+<div align="center">
+
 # Saturnic
 
-This is the Saturnic client for Minecraft 1.21.11.
-It does not currently receive automated updates.
+**An open-source, modular anarchy client for Minecraft 1.21.11, built for PvE and automation.**
 
-### Join our discord - https://discord.gg/fkvKDz57Ku
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11-62B47A)
+![Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4)
+![Java](https://img.shields.io/badge/Java-21-ED8B00)
+![License](https://img.shields.io/badge/License-GPL--3.0-FF006A)
 
-**Saturnic** is a modular and lightweight anarchy client base built for PVE and automation.  
+[Features](FEATURES.md) · [Install](#install) · [Build](#build-from-source) · [Discord](https://discord.gg/fkvKDz57Ku)
 
-Most popular Minecraft clients are closed-source, paid, and obfuscated, making them difficult to audit or trust. Some may include backdoors or malicious code.
+<img src="assets/clickgui.png" alt="Saturnic ClickGUI" width="850">
 
-This project started as a clean, open-source alternative aiming to be transparent, secure, and easy to extend without relying on unsafe third-party clients.
+</div>
 
 ---
+
+## Why Saturnic
+
+Many popular clients are closed-source, paid and obfuscated, which makes them hard to audit or trust. Saturnic is the alternative: a lightweight client base whose code you can read, change and build yourself.
+
+> Saturnic does not currently receive automated updates.
+
+## Highlights
+
+| Category | Examples |
+| --- | --- |
+| **Combat** | Aura, AutoCrystal, AutoTotem, AutoArmor, trap modules |
+| **Movement** | ElytraFly, Speed, Flight, NoSlow, Velocity |
+| **Render** | ESP, Tracers, Nametags, StorageESP, LogoutSpots |
+| **World** | AutoTunnel, Scaffold, SpeedMine, Nuker, AutoFarm |
+| **HUD** | Draggable elements with a built-in editor |
+| **Tools** | Configs, in-GUI console, local MCP server for AI tools |
+
+See **[FEATURES.md](FEATURES.md)** for the module reference.
+
+## Install
+
+**Requirements:** Minecraft 1.21.11, Java 21, Fabric Loader 0.18.2 or newer, and Fabric API.
+
+1. Install Fabric Loader for Minecraft 1.21.11.
+2. [Build the client](#build-from-source).
+3. Put the client JAR and Fabric API in your `mods` folder.
+4. Launch the game and press <kbd>P</kbd>.
+
+## Quick start
+
+| Action | How |
+| --- | --- |
+| Open the ClickGUI | <kbd>P</kbd> (rebindable, but it always needs a keyboard key) |
+| Run a command | Type it in chat with the `-` prefix, for example `-esp` |
+| Get help | Type `?saturnic` in chat (works with any prefix) |
+| Use the console | Open **Console** in the ClickGUI; no prefix needed |
 
 ## Screenshots
 
 <details>
-<summary>View screenshots</summary>
+<summary><b>HUD editor, friends and configs</b></summary>
+<br>
 
-<img width="1920" height="1080" alt="ClickGUI" src="assets/clickgui.png" />
-<img width="1920" height="1080" alt="HudEditor" src="assets/hudeditor.png" />
-<img width="1920" height="1080" alt="Friends" src="assets/friends.png" />
-<img width="1920" height="1080" alt="Friends" src="assets/configs.png" />
-
-</details>
-
----
-
-## FAQ
-
-<details>
-<summary>How to open ClickGUI?</summary>
-
-Default keybind is `P`. The keybind must remain a keyboard key; clearing it or loading an old config with no key restores `P`. Type `?saturnic` in chat to see help regardless of the configured command prefix.
+<img src="assets/hudeditor.png" alt="HUD editor" width="850">
+<img src="assets/friends.png" alt="Friends screen" width="850">
+<img src="assets/configs.png" alt="Configs screen" width="850">
 
 </details>
 
-<details>
-<summary>What is the command prefix?</summary>
+## Player intel
 
-The default command prefix is `-`.
+Records nearby player sightings and the areas you visit, separated by server and dimension. Data stays on your machine in `Saturnic/player-intel.json` inside the game directory.
 
-</details>
+| Command | What it does |
+| --- | --- |
+| `-intel start` / `-intel stop` | Start or stop logging |
+| `-intel map` | Open the fullscreen map |
+| `-intel players` | Show recent player coordinates |
+| `-intel base <name>` | Save a base marker where you stand |
+| `-intel list` / `-intel remove <name>` | List or remove markers |
 
----
+Enable the `IntelMinimap` HUD element for a movable minimap, and bind its `OpenMap` setting to open the full map with a key. The full map supports zoom, panning and recentering. Heat shows recent visits and fades with age.
 
-## Requirements
+## AnarchyMod (optional, third-party)
 
-- Java 21  
-- Gradle 8+  
-- Minecraft 1.21.11 
-- Fabric loader, API
+On first startup, Saturnic asks whether to download **AnarchyMod 1.4.3** for 6b6t into your `mods` folder. It loads on the next launch. If you decline, you are not asked again; run `-anarchymod` to reopen the prompt.
 
-## Player location intel
+> [!WARNING]
+> Only install third-party code if you trust its publisher. Saturnic checks that the download is a Fabric mod archive, **not** that the code is safe.
 
-Enable logging with `-intel start` and stop it with `-intel stop`. While enabled, the client records nearby player sightings and your own visited areas locally in `Saturnic/player-intel.json` under the Minecraft game directory, separated by server and dimension. Toggle the `IntelMinimap` HUD feature for a movable, configurable minimap; assign its `OpenMap` setting to a key to open the interactive fullscreen map. The full map supports mouse-wheel zoom, drag panning, and recentering. Heat shows recent visit density and fades with age; player sightings and saved bases use separate markers. View recent player coordinates with `-intel players`. Add a base marker at your current position with `-intel base <name>`, remove it with `-intel remove <name>`, and list saved markers with `-intel list`. Open the fullscreen map directly with `-intel map`. Replace `-` with the configured command prefix if it has been changed.
+## Build from source
 
-## AnarchyMod first-run setup
+You need Git and JDK 21. The Gradle wrapper is included.
 
-On first startup, Saturnic asks whether you want to download and install the third-party AnarchyMod 1.4.3 for 6b6t. Choosing Yes downloads the JAR from the configured HTTPS release URL, validates that it is a Fabric mod archive, and places it in the Minecraft `mods/` directory for the next launch. Choosing No (or closing the prompt) records that choice and prevents another first-run prompt. Run `-anarchymod` to open the prompt again. Only install third-party code if you trust its publisher; the archive check confirms its format, not that the code is safe. Replace `-` with the configured command prefix if it has been changed.
+```bash
+git clone https://github.com/UnknownSkittle/Saturnic-client.git
+cd Saturnic-client
+./gradlew build      # Windows: gradlew.bat build
+```
 
+The client JAR is written to `nami-client/build/libs/` and includes the `saturnic-api` dependency.
 
-## How to Build
+To start a development client, run `./gradlew client`.
 
-1. Clone the repository:
+## Community
 
-    ```bash
-    git clone https://github.com/Unknown_Skittle/Saturnic.git  
-    cd Saturnic
-    ```
-
-2. Build with Gradle:
-
-    ```bash
-    ./gradlew build
-    ```
-
-
-The client JAR includes the `saturnic-api` dependency.
-
----
+Questions, bug reports and ideas are welcome on [Discord](https://discord.gg/fkvKDz57Ku).
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 only. See [LICENSE](./LICENSE)
+Licensed under the **GNU General Public License v3.0 only**. See [LICENSE](LICENSE).
