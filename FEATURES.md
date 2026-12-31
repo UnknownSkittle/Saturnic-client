@@ -109,9 +109,12 @@ Global client-side configuration modules.
 | Module | Description |
 | --- | --- |
 | BaseFinder | Marks loaded areas with clusters of storage blocks as possible bases. |
+| NewChunks | Heuristic chunk classifier (NEW/OLD/UNKNOWN) with flowing-liquid/palette/version-block detectors, confidence+evidence, overlay/export/save, raw packet evidence cap. |
+| PortalLink | OW/Nether coord converter (x8), portal link prediction/recording, asymmetry flagging, 3D link markers, save per server (heuristic/uncertain when unloaded). |
 | BetterInventory | Quality-of-life improvements for inventory management. |
 | BlockHighlight | Highlights the block you are looking at. |
 | BlockSearch | Searches for specified blocks. |
+| ChunkTrail | Finds/scores chunk trails from NewChunks data (length/width/straightness/confidence), renders/saves trails; optional chaser follows selected trail via HighwayService (stops on manual input/setback/low health/elytra/rockets/low confidence). Heuristic, not proof of player presence. |
 | Breadcrumbs | Shows movement trails. |
 | BreakHighlight | Highlights the block being broken. |
 | ClientTime | Sets the game time client side. |
@@ -177,7 +180,7 @@ Core highway automation suite (in progress, built phase-by-phase).
 | ItemPickup | Approaches wanted dropped items (optional whitelist) and discards configured junk from inventory on interval/limits. |
 | HighwayBuilder | Paves highway floor (and optional rail lane) from profile using available blocks, with scan/placement limits. |
 | HighwayRepair | Scans for missing/replaceable floor (and below-floor) blocks in profile and repairs them with limited placements. |
-| ShulkerRestock | Baseline state machine to place/open/withdraw (obsidian/netherrack)/close/break shulker boxes for material restock, with timeouts. |
+| ShulkerRestock | Smart shulker restocker/kit builder: named kit JSONs (`config/Saturnic/kits`), save-current-inventory-as-kit, best-shulker selection by contents, place/open/take-only-missing/break/pickup with confirmation waits/timeouts/retries, kit-builder into open shulker, mismatch stop/report. |
 | ToolRepair | Throws XP bottles in limited bursts to mend damaged armor/held items (optional mending-only check, rotation down). |
 | EchestMine | Places and mines ender chests to obtain obsidian when stock is low (no-silk preference), with cycle/timeout limits. |
 | HighwaySafety | Safety monitor: pause/logout on players, low health/totems/elytra durability/tools/materials/full inventory; enables AutoEat when hungry (reuse). |
