@@ -78,6 +78,7 @@ Global client-side configuration modules.
 | RoadRadar | Scans loaded chunks ahead for holes and obstructions on your flight line, showing distance and optionally stopping before impact. |
 | PointOfNoReturn | Estimates remaining elytra range based on durability, rockets and consumption, warns when cannot return. |
 | LagSentinel | Detects server lag and pauses movement modules before rubberband, then resumes them. |
+| LagSavant | Watches server tick timing rhythm (time-packet intervals) and estimates safer action windows (heuristic, not guaranteed). |
 | SetbackMap | Records setback locations and speeds per server, optionally lowers speed cap near them. |
 | AntiAim | Makes you spin. |
 | AutoJump | Automatically jumps. |

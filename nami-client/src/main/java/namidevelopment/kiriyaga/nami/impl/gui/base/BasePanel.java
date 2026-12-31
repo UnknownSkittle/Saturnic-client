@@ -90,22 +90,30 @@ public abstract class BasePanel {
 
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
+        boolean enabled = isEnabled();
 
-        Color bg = isEnabled() ? Theme.enabledRowBg() : Theme.rowBg();
+        Color bg = enabled ? Theme.enabledRowBg() : Theme.rowBg();
         if (hovered) {
-            bg = isEnabled() ? Theme.enabledHoverBg() : Theme.hoverBg();
+            bg = enabled ? Theme.enabledHoverBg() : Theme.hoverBg();
         }
         context.fill(x, y, x + width, y + height, toRGBA(bg));
+
+        // Signature accent indicator (modern flat)
+        if (enabled) {
+            context.fill(x, y, x + 2, y + height, toRGBA(Theme.brighten(Theme.accent(), 35)));
+        } else if (hovered) {
+            context.fill(x, y, x + 2, y + height, toRGBA(Theme.withAlpha(Theme.accent(), 140)));
+        }
 
         // separator line at bottom
         context.fill(x, y + height - Theme.SEPARATOR, x + width, y + height, toRGBA(Theme.separator()));
 
         int textY = getTextY();
-        int textX = getTextX(hovered);
+        int textX = getTextX(hovered) + (isModuleRow() ? 2 : 0);
         FONT_SERVICE.drawText(context, getName(), textX, textY, toRGBA(Theme.text()), true);
 
         if (hasExpandableContent()) {
-            drawThreeDots(context, x + width - 14, y + height / 2, toRGBA(Theme.text()));
+            drawThreeDots(context, x + width - 14, y + height / 2, toRGBA(enabled ? Theme.text() : Theme.textSecondary()));
         }
 
         if (expanded) {
@@ -143,6 +151,11 @@ public abstract class BasePanel {
         Color bg = enabled ? Theme.enabledRowBg() : Theme.rowBg();
         if (hovered) bg = enabled ? Theme.enabledHoverBg() : Theme.hoverBg();
         context.fill(x, y, x + width, y + height, toRGBA(bg));
+        if (enabled) {
+            context.fill(x, y, x + 2, y + height, toRGBA(Theme.brighten(Theme.accent(), 35)));
+        } else if (hovered) {
+            context.fill(x, y, x + 2, y + height, toRGBA(Theme.withAlpha(Theme.accent(), 120)));
+        }
         context.fill(x, y + height - Theme.SEPARATOR, x + width, y + height, toRGBA(Theme.separator()));
     }
 

@@ -4,6 +4,11 @@ import namidevelopment.kiriyaga.api.core.config.ConfigMode;
 import namidevelopment.kiriyaga.api.model.feature.Feature;
 import namidevelopment.kiriyaga.api.model.feature.FeatureCategory;
 import namidevelopment.kiriyaga.nami.impl.feature.client.ClickGuiFeature;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.UiScale;
 import namidevelopment.kiriyaga.nami.impl.gui.base.NamiScreen;
@@ -59,6 +64,8 @@ public class ClickGuiScreen extends NamiScreen {
     private final List<FloatingWindow<?>> floatingWindows = new ArrayList<>();
     private boolean floatingWindowsInitialized = false;
     private boolean windowsOpen = false;
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path WINDOWS_LAYOUT_PATH = Path.of("nami", "gui", "windows.json");
 
     private int lastDesignW = -1;
     private int lastDesignH = -1;
@@ -311,9 +318,12 @@ public class ClickGuiScreen extends NamiScreen {
         if (x < 4) x = 4;
         int y = Theme.TOP_BAR_Y + 4;
 
-        // container
+        // container (modern flat, signature accent identity)
         context.fill(x, y, x + totalW, y + barH, toRGBA(Theme.topBarBg()));
-        drawBorder(context, x, y, totalW, barH, toRGBA(new Color(55, 55, 55, 180)));
+        Color accent = Theme.accent();
+        int border = toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 140));
+        drawBorder(context, x, y, totalW, barH, border);
+        context.fill(x + 1, y + 1, x + totalW - 1, y + 2, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 200)));
 
         int cx = x + pad;
         int cy = y + (barH - chipH) / 2;
@@ -325,6 +335,13 @@ public class ClickGuiScreen extends NamiScreen {
             boolean hovered = mouseX >= cx && mouseX <= cx + cw && mouseY >= cy && mouseY <= cy + chipH;
             Color bg = hovered ? Theme.chipBgHover(active) : Theme.chipBg(active);
             context.fill(cx, cy, cx + cw, cy + chipH, toRGBA(bg));
+            Color accent2 = Theme.accent();
+            if (active) {
+                context.fill(cx, cy + chipH - 2, cx + cw, cy + chipH, toRGBA(accent2));
+            } else if (hovered) {
+                context.fill(cx, cy + chipH - 1, cx + cw, cy + chipH, toRGBA(new Color(accent2.getRed(), accent2.getGreen(), accent2.getBlue(), 120)));
+            }
+            drawBorder(context, cx, cy, cw, chipH, toRGBA(active ? new Color(accent2.getRed(), accent2.getGreen(), accent2.getBlue(), 120) : new Color(55, 55, 60, 100)));
             int tx = cx + (cw - tw) / 2;
             int ty = cy + (chipH - FONT_SERVICE.getHeight()) / 2;
             FONT_SERVICE.drawText(context, name, tx, ty, toRGBA(Theme.text()), true);
@@ -334,8 +351,14 @@ public class ClickGuiScreen extends NamiScreen {
         // search icon/button
         int sx = x + totalW - pad - searchW;
         boolean searchHovered = mouseX >= sx && mouseX <= sx + searchW && mouseY >= cy && mouseY <= cy + chipH;
-        Color sBg = (searchFocused || !searchQuery.isEmpty()) ? Theme.accent() : (searchHovered ? new Color(60, 60, 60, 180) : new Color(45, 45, 45, 160));
+        Color searchAccent = Theme.accent();
+        Color sBg = (searchFocused || !searchQuery.isEmpty())
+                ? new Color(searchAccent.getRed(), searchAccent.getGreen(), searchAccent.getBlue(), Math.max(170, Theme.guiAlpha()))
+                : (searchHovered ? Theme.hoverBg() : new Color(28, 28, 32, Math.max(140, Theme.guiAlpha())));
         context.fill(sx, cy, sx + searchW, cy + chipH, toRGBA(sBg));
+        drawBorder(context, sx, cy, searchW, chipH, toRGBA((searchFocused || !searchQuery.isEmpty() || searchHovered)
+                ? new Color(searchAccent.getRed(), searchAccent.getGreen(), searchAccent.getBlue(), 140)
+                : new Color(55, 55, 60, 120)));
         drawSearchIcon(context, sx + 4, cy + 4, 10, toRGBA(Theme.text()));
 
         // search field when focused or has query
@@ -364,10 +387,11 @@ public class ClickGuiScreen extends NamiScreen {
         if (x < 0) x = 0;
         if (y < 0) y = 0;
 
+        Color accent = Theme.accent();
         context.fill(x, y, x + dockW, y + dockH, toRGBA(Theme.dockBg()));
-        drawBorder(context, x, y, dockW, dockH, toRGBA(new Color(55, 55, 55, 180)));
+        drawBorder(context, x, y, dockW, dockH, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 120)));
+        context.fill(x + 1, y + 1, x + dockW - 1, y + 2, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 200)));
 
-        String[] labels = new String[] {"GUI", "HUD", "WIN"};
         String[] sub = new String[] {"ClickGui", "HUD Editor", "Windows"};
         for (int i = 0; i < items; i++) {
             int bx = x + pad;
@@ -375,8 +399,22 @@ public class ClickGuiScreen extends NamiScreen {
             int bw = dockW - pad * 2;
             boolean hovered = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + btnH;
             boolean active = (i == 0) || (i == 2 && windowsOpen);
-            Color bg = active ? Theme.accent() : (hovered ? new Color(55, 55, 55, 200) : new Color(38, 38, 38, 200));
+            Color bg;
+            if (active) {
+                bg = new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), Math.max(170, Theme.guiAlpha()));
+            } else if (hovered) {
+                bg = Theme.hoverBg();
+            } else {
+                bg = new Color(26, 26, 30, Math.max(150, Theme.guiAlpha()));
+            }
             context.fill(bx, by, bx + bw, by + btnH, toRGBA(bg));
+            // accent edge for active/hover
+            if (active) {
+                context.fill(bx, by, bx + 2, by + btnH, toRGBA(Theme.brighten(accent, 35)));
+            } else if (hovered) {
+                context.fill(bx, by, bx + 2, by + btnH, toRGBA(Theme.withAlpha(accent, 160)));
+            }
+            drawBorder(context, bx, by, bw, btnH, toRGBA(active ? new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 160) : new Color(55, 55, 60, 120)));
 
             // icon
             int iconColor = toRGBA(Theme.text());
@@ -387,7 +425,6 @@ public class ClickGuiScreen extends NamiScreen {
             if (i == 2) drawWindowIcon(context, iconCx - 7, iconTop, 14, 14, iconColor);
 
             String label = sub[i];
-            // small label (drawn at same font size but centered; still readable)
             int lw = FONT_SERVICE.getWidth(label);
             float scaleDown = lw > bw - 4 ? (float) (bw - 4) / (float) lw : 1f;
             if (scaleDown < 1f) {
@@ -586,9 +623,6 @@ public class ClickGuiScreen extends NamiScreen {
                 } else if (i == 2) {
                     ensureFloatingWindows();
                     windowsOpen = !windowsOpen;
-                    if (windowsOpen) {
-                        layoutFloatingWindows();
-                    }
                     return true;
                 }
             }
@@ -671,6 +705,7 @@ public class ClickGuiScreen extends NamiScreen {
             for (FloatingWindow<?> fw : floatingWindows) {
                 if (fw.visible) fw.panel().mouseReleased(smx, smy, event.button());
             }
+            saveFloatingWindowsLayout();
         }
 
         for (FeatureCategory category : categories) {
@@ -852,6 +887,7 @@ public class ClickGuiScreen extends NamiScreen {
         floatingWindows.add(new FloatingWindow<>("Plugins", plugins));
 
         layoutFloatingWindows();
+        loadFloatingWindowsLayout();
     }
 
     private void refreshConfigWindow(ConsolePanelComponent<ConfigEntry> console) {
@@ -885,6 +921,43 @@ public class ClickGuiScreen extends NamiScreen {
             fw.panel().setWidth(w);
             fw.panel().setHeight(h);
             clampFloatingWindow(fw.panel());
+        }
+    }
+
+    private void saveFloatingWindowsLayout() {
+        try {
+            Files.createDirectories(WINDOWS_LAYOUT_PATH.getParent());
+            java.util.Map<String, java.util.Map<String, Integer>> data = new java.util.LinkedHashMap<>();
+            for (FloatingWindow<?> fw : floatingWindows) {
+                java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+                m.put("x", fw.panel().getX());
+                m.put("y", fw.panel().getY());
+                m.put("w", fw.panel().getWidth());
+                m.put("h", fw.panel().getHeight());
+                data.put(fw.name, m);
+            }
+            Files.writeString(WINDOWS_LAYOUT_PATH, GSON.toJson(data));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void loadFloatingWindowsLayout() {
+        try {
+            if (!Files.exists(WINDOWS_LAYOUT_PATH)) return;
+            String json = Files.readString(WINDOWS_LAYOUT_PATH);
+            java.util.Map<String, java.util.Map<String, Double>> data = GSON.fromJson(json,
+                    new TypeToken<java.util.Map<String, java.util.Map<String, Double>>>(){}.getType());
+            if (data == null) return;
+            for (FloatingWindow<?> fw : floatingWindows) {
+                java.util.Map<String, Double> m = data.get(fw.name);
+                if (m == null) continue;
+                if (m.get("x") != null) fw.panel().setX(m.get("x").intValue());
+                if (m.get("y") != null) fw.panel().setY(m.get("y").intValue());
+                if (m.get("w") != null) fw.panel().setWidth(Math.max(180, m.get("w").intValue()));
+                if (m.get("h") != null) fw.panel().setHeight(Math.max(120, m.get("h").intValue()));
+                clampFloatingWindow(fw.panel());
+            }
+        } catch (Exception ignored) {
         }
     }
 

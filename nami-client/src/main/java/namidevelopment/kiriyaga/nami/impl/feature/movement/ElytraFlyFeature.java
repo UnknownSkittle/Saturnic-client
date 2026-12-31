@@ -14,6 +14,8 @@ import namidevelopment.kiriyaga.api.model.setting.EnumSetting;
 import namidevelopment.kiriyaga.api.model.setting.IntSetting;
 import namidevelopment.kiriyaga.api.util.Timer;
 import namidevelopment.kiriyaga.nami.mixin.DuckKeyMapping;
+import namidevelopment.kiriyaga.nami.impl.gui.screen.ClickGuiScreen;
+import namidevelopment.kiriyaga.nami.impl.gui.screen.HudEditorScreen;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -348,7 +350,7 @@ public class ElytraFlyFeature extends Feature {
      * Drives the jump key and mirrors it into the input cache.
      */
     private void applyJump(boolean pressed, boolean honorPhysical) {
-        if (MC.screen != null) {
+        if (isGameplayInputBlocked()) {
             releaseJump();
             return;
         }
@@ -371,7 +373,7 @@ public class ElytraFlyFeature extends Feature {
     }
 
     private boolean isJumpPhysicallyDown() {
-        if (MC.screen != null) return false;
+        if (isGameplayInputBlocked()) return false;
         return isKeyPhysicallyDown(((DuckKeyMapping) MC.options.keyJump).getKey().getValue());
     }
 
@@ -379,9 +381,18 @@ public class ElytraFlyFeature extends Feature {
         return InputConstants.isKeyDown(MC.getWindow(), keyCode);
     }
 
+
+    /**
+     * True when a screen blocks gameplay input (chat/inventory/etc).
+     * Our ClickGUI/HUD editor are overlays and should not break movement modules.
+     */
+    private boolean isGameplayInputBlocked() {
+        if (MC.screen == null) return false;
+        return !(MC.screen instanceof ClickGuiScreen) && !(MC.screen instanceof HudEditorScreen);
+    }
     private Vec3 getControlDirection() {
         // Reading raw key state would steer the elytra while typing in chat or any other screen.
-        if (MC.screen != null) return null;
+        if (isGameplayInputBlocked()) return null;
 
         boolean forward = isKeyPhysicallyDown(((DuckKeyMapping) MC.options.keyUp).getKey().getValue());
         boolean back    = isKeyPhysicallyDown(((DuckKeyMapping) MC.options.keyDown).getKey().getValue());

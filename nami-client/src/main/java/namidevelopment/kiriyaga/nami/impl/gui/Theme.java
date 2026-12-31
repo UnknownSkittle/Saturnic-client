@@ -74,11 +74,11 @@ public final class Theme {
     }
 
     public static Color panelBg() {
-        return new Color(30, 30, 30, guiAlpha());
+        return new Color(14, 14, 16, guiAlpha());
     }
 
     public static Color panelBgSolid() {
-        return new Color(30, 30, 30, 255);
+        return new Color(14, 14, 16, 255);
     }
 
     public static Color rowBg() {
@@ -86,17 +86,24 @@ public final class Theme {
     }
 
     public static Color hoverBg() {
-        // slightly lighter than row bg, preserve alpha
-        int a = Math.max(40, guiAlpha());
-        return new Color(50, 50, 50, a);
+        int a = Math.max(50, guiAlpha());
+        // Accent-tinted hover for signature identity
+        Color ac = accent();
+        return new Color(
+                clamp((int)(ac.getRed() * 0.18f + 28), 0, 255),
+                clamp((int)(ac.getGreen() * 0.18f + 28), 0, 255),
+                clamp((int)(ac.getBlue() * 0.18f + 28), 0, 255),
+                a
+        );
     }
 
     public static Color enabledRowBg() {
-        return accent();
+        Color ac = accent();
+        return new Color(ac.getRed(), ac.getGreen(), ac.getBlue(), Math.max(150, guiAlpha()));
     }
 
     public static Color enabledHoverBg() {
-        return brighten(accent(), 18);
+        return brighten(enabledRowBg(), 20);
     }
 
     public static Color text() {
@@ -108,7 +115,9 @@ public final class Theme {
     }
 
     public static Color separator() {
-        return new Color(45, 45, 45, Math.max(60, guiAlpha()));
+        // Signature-tinted separator
+        Color ac = accent();
+        return new Color(ac.getRed(), ac.getGreen(), ac.getBlue(), 55);
     }
 
     public static Color settingBar() {
@@ -116,19 +125,27 @@ public final class Theme {
     }
 
     public static Color dockBg() {
-        return new Color(24, 24, 24, Math.max(120, guiAlpha()));
+        return new Color(12, 12, 14, Math.max(170, guiAlpha()));
     }
 
     public static Color topBarBg() {
-        return new Color(24, 24, 24, Math.max(140, guiAlpha()));
+        return new Color(12, 12, 14, Math.max(180, guiAlpha()));
     }
 
     public static Color chipBg(boolean active) {
-        return active ? accent() : new Color(45, 45, 45, Math.max(120, guiAlpha()));
+        if (active) return new Color(accent().getRed(), accent().getGreen(), accent().getBlue(), Math.max(170, guiAlpha()));
+        return new Color(28, 28, 32, Math.max(140, guiAlpha()));
     }
 
     public static Color chipBgHover(boolean active) {
-        return active ? brighten(accent(), 18) : new Color(60, 60, 60, Math.max(140, guiAlpha()));
+        if (active) return brighten(chipBg(true), 20);
+        Color ac = accent();
+        return new Color(
+                clamp((int)(ac.getRed() * 0.15f + 36), 0, 255),
+                clamp((int)(ac.getGreen() * 0.15f + 36), 0, 255),
+                clamp((int)(ac.getBlue() * 0.15f + 36), 0, 255),
+                Math.max(150, guiAlpha())
+        );
     }
 
     public static int rgba(Color c) {

@@ -124,22 +124,25 @@ public class CategoryPanel {
         // Background (behind rows)
         context.fill(x, y, x + WIDTH, y + h, toRGBA(Theme.panelBg()));
 
-        // Header
-        context.fill(x, y, x + WIDTH, y + HEADER_HEIGHT, toRGBA(Theme.accent()));
-        String title = name;
+        // Header (signature accent)
+        Color accent = Theme.accent();
+        context.fill(x, y, x + WIDTH, y + HEADER_HEIGHT, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), Math.max(180, Theme.guiAlpha()))));
+        // top highlight + bottom accent line for modern flat look
+        context.fill(x, y, x + WIDTH, y + 1, toRGBA(Theme.brighten(accent, 25)));
+        context.fill(x, y + HEADER_HEIGHT - 1, x + WIDTH, y + HEADER_HEIGHT, toRGBA(Theme.accentDark()));
+
+        String title = name.toUpperCase(Locale.ROOT);
         int tw = FONT_SERVICE.getWidth(title);
         int tx = x + (WIDTH - tw) / 2;
         int ty = y + (HEADER_HEIGHT - FONT_SERVICE.getHeight()) / 2;
         FONT_SERVICE.drawText(context, title, tx, ty, toRGBA(Theme.text()), true);
 
-        // Border
-        int borderColor = toRGBA(Theme.accent());
+        // Border (signature-tinted, rectangular)
+        int borderColor = toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 120));
         context.fill(x, y, x + WIDTH, y + BORDER, borderColor);
         context.fill(x, y + h - BORDER, x + WIDTH, y + h, borderColor);
         context.fill(x, y, x + BORDER, y + h, borderColor);
         context.fill(x + WIDTH - BORDER, y, x + WIDTH, y + h, borderColor);
-        // separator under header
-        context.fill(x, y + HEADER_HEIGHT - BORDER, x + WIDTH, y + HEADER_HEIGHT, borderColor);
 
         if (effectiveExpanded) {
             int contentX = x + BORDER;

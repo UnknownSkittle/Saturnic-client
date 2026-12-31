@@ -28,33 +28,38 @@ public class PanelRenderer {
         Color secondary = colorFeature.getStyledSecondColor();
 
         if (renderBackground) {
-            int bgColor = toRGBA(new Color(30, 30, 30, clickGuiFeature.guiAlpha.get()));
+            int bgColor = toRGBA(new Color(18, 18, 18, clickGuiFeature.guiAlpha.get()));
             context.fill(x, y, x + width, y + height, bgColor);
+            // subtle inner highlight for depth
+            int inner = toRGBA(new Color(255, 255, 255, 10));
+            context.fill(x + 1, y + (renderHeader ? headerHeight + 1 : 1), x + width - 1, y + (renderHeader ? headerHeight + 2 : 2), inner);
         }
 
         int lineColor;
+        int accentLine;
         if (clickGuiFeature.lines.get()) {
-            lineColor = primary.getRGB();
+            lineColor = toRGBA(new Color(primary.getRed(), primary.getGreen(), primary.getBlue(), 180));
+            accentLine = primary.getRGB();
         } else {
-            lineColor = new Color(20, 20, 20, 0).getRGB();
+            lineColor = toRGBA(new Color(10, 10, 10, 160));
+            accentLine = toRGBA(new Color(55, 55, 55, 180));
         }
 
-        if (!renderHeader) {
-            context.fill(x, y, x + width, y + 1, lineColor);
-        }
+        // outer border
+        context.fill(x, y, x + width, y + 1, lineColor); // top
+        context.fill(x, y + height - 1, x + width, y + height, lineColor); // bottom
+        context.fill(x, y + 1, x + 1, y + height - 1, lineColor); // left
+        context.fill(x + width - 1, y + 1, x + width, y + height - 1, lineColor); // right
 
         if (renderHeader && headerHeight > 0) {
-            context.fill(x, y + headerHeight, x + width, y + headerHeight + 1, lineColor);
-        }
-
-        context.fill(x, y + height - 1, x + width, y + height, lineColor);
-
-        int topOffset = (renderHeader && headerHeight > 0) ? headerHeight + 1 : 1;
-        context.fill(x, y + topOffset, x + 1, y + height - 1, lineColor);
-        context.fill(x + width - 1, y + topOffset, x + width, y + height - 1, lineColor);
-
-        if (renderHeader && headerHeight > 0) {
-            context.fill(x, y, x + width, y + headerHeight, toRGBA(primary));
+            context.fill(x + 1, y + 1, x + width - 1, y + headerHeight, toRGBA(new Color(primary.getRed(), primary.getGreen(), primary.getBlue(), Math.max(140, clickGuiFeature.guiAlpha.get()))));
+            // header bottom accent line
+            context.fill(x + 1, y + headerHeight, x + width - 1, y + headerHeight + 1, accentLine);
+            // subtle header highlight
+            context.fill(x + 1, y + 1, x + width - 1, y + 2, toRGBA(new Color(255, 255, 255, 35)));
+        } else {
+            // top accent when no header
+            context.fill(x + 1, y + 1, x + width - 1, y + 2, accentLine);
         }
     }
 
