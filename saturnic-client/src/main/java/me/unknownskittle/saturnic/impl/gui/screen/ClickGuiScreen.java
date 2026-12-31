@@ -11,8 +11,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import me.unknownskittle.saturnic.impl.gui.Theme;
 import me.unknownskittle.saturnic.impl.gui.UiScale;
+import me.unknownskittle.saturnic.impl.client.ClientBranding;
 import me.unknownskittle.saturnic.impl.gui.base.SaturnicScreen;
 import me.unknownskittle.saturnic.impl.gui.component.ConsolePanelComponent;
+import me.unknownskittle.saturnic.impl.gui.component.ScriptsPanelComponent;
 import me.unknownskittle.saturnic.impl.gui.component.panel.CategoryPanel;
 import me.unknownskittle.saturnic.impl.gui.component.panel.FeaturePanel;
 import me.unknownskittle.saturnic.impl.gui.entry.ConfigEntry;
@@ -64,6 +66,8 @@ public class ClickGuiScreen extends SaturnicScreen {
     private final List<FloatingWindow<?>> floatingWindows = new ArrayList<>();
     private boolean floatingWindowsInitialized = false;
     private boolean windowsOpen = false;
+    private boolean scriptsOpen = false;
+    private ScriptsPanelComponent scriptsPanel = null;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path WINDOWS_LAYOUT_PATH = Path.of("saturnic", "gui", "windows.json");
 
@@ -285,6 +289,10 @@ public class ClickGuiScreen extends SaturnicScreen {
                 }
             }
         }
+        if (scriptsOpen && scriptsPanel != null) {
+            clampScriptsPanel();
+            scriptsPanel.render(context, FONT_SERVICE.rendererProvider.getRenderer(), smx, smy);
+        }
 
         UiScale.restore(context);
         super.render(context, mouseX, mouseY, delta);
@@ -306,7 +314,8 @@ public class ClickGuiScreen extends SaturnicScreen {
         int pad = Theme.TOP_BAR_PAD_X;
         int gap = Theme.TOP_BAR_CHIP_GAP;
 
-        int totalW = pad;
+        int logoSpace = 18;
+        int totalW = pad + logoSpace;
         for (FeatureCategory cat : categories) {
             totalW += FONT_SERVICE.getWidth(cat.getName()) + Theme.TOP_BAR_CHIP_PAD_X * 2 + gap;
         }
@@ -324,8 +333,9 @@ public class ClickGuiScreen extends SaturnicScreen {
         int border = toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 140));
         drawBorder(context, x, y, totalW, barH, border);
         context.fill(x + 1, y + 1, x + totalW - 1, y + 2, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 200)));
+        ClientBranding.drawLogo(context, x + 4, y + (barH - 14) / 2, 14);
 
-        int cx = x + pad;
+        int cx = x + pad + logoSpace;
         int cy = y + (barH - chipH) / 2;
         for (FeatureCategory cat : categories) {
             String name = cat.getName();
@@ -380,7 +390,7 @@ public class ClickGuiScreen extends SaturnicScreen {
         int btnH = Theme.DOCK_BUTTON_H;
         int pad = Theme.DOCK_PAD;
         int gap = Theme.DOCK_GAP;
-        int items = 3;
+        int items = 5;
         int dockH = pad * 2 + items * btnH + (items - 1) * gap;
         int x = UiScale.designWidth() - dockW - Theme.DOCK_RIGHT_MARGIN;
         int y = (UiScale.designHeight() - dockH) / 2;
@@ -392,13 +402,13 @@ public class ClickGuiScreen extends SaturnicScreen {
         drawBorder(context, x, y, dockW, dockH, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 120)));
         context.fill(x + 1, y + 1, x + dockW - 1, y + 2, toRGBA(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 200)));
 
-        String[] sub = new String[] {"ClickGui", "HUD Editor", "Windows"};
+        String[] sub = new String[] {"ClickGui", "HUD Editor", "Windows", "Scripts", "Settings"};
         for (int i = 0; i < items; i++) {
             int bx = x + pad;
             int by = y + pad + i * (btnH + gap);
             int bw = dockW - pad * 2;
             boolean hovered = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + btnH;
-            boolean active = (i == 0) || (i == 2 && windowsOpen);
+            boolean active = (i == 0) || (i == 2 && windowsOpen) || (i == 3 && scriptsOpen);
             Color bg;
             if (active) {
                 bg = new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), Math.max(170, Theme.guiAlpha()));
@@ -423,6 +433,8 @@ public class ClickGuiScreen extends SaturnicScreen {
             if (i == 0) drawGridIcon(context, iconCx - 7, iconTop, 14, 14, iconColor);
             if (i == 1) drawHudIcon(context, iconCx - 7, iconTop, 14, 14, iconColor);
             if (i == 2) drawWindowIcon(context, iconCx - 7, iconTop, 14, 14, iconColor);
+            if (i == 3) drawScriptsIcon(context, iconCx - 7, iconTop, 14, 14, iconColor);
+            if (i == 4) drawSettingsIcon(context, iconCx - 7, iconTop, 14, 14, iconColor);
 
             String label = sub[i];
             int lw = FONT_SERVICE.getWidth(label);
@@ -490,6 +502,29 @@ public class ClickGuiScreen extends SaturnicScreen {
         context.fill(x, y + 4, x + w, y + 5, color);
     }
 
+    private void drawSettingsIcon(GuiGraphics context, int x, int y, int w, int h, int color) {
+        // simple gear/cog
+        context.fill(x + 5, y + 1, x + 9, y + h - 1, color);
+        context.fill(x + 1, y + 5, x + w - 1, y + 9, color);
+        context.fill(x + 3, y + 3, x + w - 3, y + h - 3, color);
+        context.fill(x + 6, y + 6, x + 8, y + 8, 0xFF111111);
+    }
+
+    private void drawScriptsIcon(GuiGraphics context, int x, int y, int w, int h, int color) {
+        // simple </> mark
+        // <
+        context.fill(x + 3, y + h / 2, x + 6, y + h / 2 + 1, color);
+        context.fill(x + 2, y + h / 2 - 1, x + 3, y + h / 2, color);
+        context.fill(x + 2, y + h / 2 + 1, x + 3, y + h / 2 + 2, color);
+        // >
+        context.fill(x + w - 6, y + h / 2, x + w - 3, y + h / 2 + 1, color);
+        context.fill(x + w - 3, y + h / 2 - 1, x + w - 2, y + h / 2, color);
+        context.fill(x + w - 3, y + h / 2 + 1, x + w - 2, y + h / 2 + 2, color);
+        // /
+        context.fill(x + w / 2 + 1, y + 2, x + w / 2 + 2, y + h - 2, color);
+        context.fill(x + w / 2, y + 4, x + w / 2 + 1, y + h - 4, color);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean bl) {
         double smx = UiScale.mouseX(click.x());
@@ -504,6 +539,9 @@ public class ClickGuiScreen extends SaturnicScreen {
 
         // Floating windows
         if (handleFloatingWindowClick(smx, smy, button)) return true;
+        if (scriptsOpen && scriptsPanel != null && scriptsPanel.isInside(smx, smy)) {
+            if (scriptsPanel.mouseClicked(smx, smy, button)) return true;
+        }
 
         // Category header drag
         for (FeatureCategory category : categories) {
@@ -550,7 +588,8 @@ public class ClickGuiScreen extends SaturnicScreen {
         int pad = Theme.TOP_BAR_PAD_X;
         int gap = Theme.TOP_BAR_CHIP_GAP;
 
-        int totalW = pad;
+        int logoSpace = 18;
+        int totalW = pad + logoSpace;
         for (FeatureCategory cat : categories) {
             totalW += FONT_SERVICE.getWidth(cat.getName()) + Theme.TOP_BAR_CHIP_PAD_X * 2 + gap;
         }
@@ -560,7 +599,7 @@ public class ClickGuiScreen extends SaturnicScreen {
         int x = (UiScale.designWidth() - totalW) / 2;
         if (x < 4) x = 4;
         int y = Theme.TOP_BAR_Y + 4;
-        int cx = x + pad;
+        int cx = x + pad + logoSpace;
         int cy = y + (barH - chipH) / 2;
 
         for (FeatureCategory cat : categories) {
@@ -601,7 +640,7 @@ public class ClickGuiScreen extends SaturnicScreen {
         int btnH = Theme.DOCK_BUTTON_H;
         int pad = Theme.DOCK_PAD;
         int gap = Theme.DOCK_GAP;
-        int items = 3;
+        int items = 5;
         int dockH = pad * 2 + items * btnH + (items - 1) * gap;
         int x = UiScale.designWidth() - dockW - Theme.DOCK_RIGHT_MARGIN;
         int y = (UiScale.designHeight() - dockH) / 2;
@@ -624,6 +663,12 @@ public class ClickGuiScreen extends SaturnicScreen {
                     ensureFloatingWindows();
                     windowsOpen = !windowsOpen;
                     return true;
+                } else if (i == 3) {
+                    MC.setScreen(SCRIPT_EDITOR_SCREEN);
+                    return true;
+                } else if (i == 4) {
+                    MC.setScreen(SETTINGS_SCREEN);
+                    return true;
                 }
             }
         }
@@ -642,6 +687,9 @@ public class ClickGuiScreen extends SaturnicScreen {
                     return true;
                 }
             }
+        }
+        if (scriptsOpen && scriptsPanel != null && scriptsPanel.isInside(smx, smy) && scriptsPanel.mouseScrolled(smx, smy, verticalAmount)) {
+            return true;
         }
 
         for (FeatureCategory category : categories) {
@@ -668,6 +716,9 @@ public class ClickGuiScreen extends SaturnicScreen {
                     return true;
                 }
             }
+        }
+        if (scriptsOpen && scriptsPanel != null && scriptsPanel.mouseDragged(smx, smy, event.x() - event.x(), event.y() - event.y())) {
+            return true;
         }
 
         if (draggingCategory && draggedCategory != null) {
@@ -706,6 +757,9 @@ public class ClickGuiScreen extends SaturnicScreen {
                 if (fw.visible) fw.panel().mouseReleased(smx, smy, event.button());
             }
             saveFloatingWindowsLayout();
+        }
+        if (scriptsOpen && scriptsPanel != null) {
+            scriptsPanel.mouseReleased(smx, smy, event.button());
         }
 
         for (FeatureCategory category : categories) {
@@ -796,6 +850,23 @@ public class ClickGuiScreen extends SaturnicScreen {
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    private void ensureScriptsPanel() {
+        if (scriptsPanel != null) return;
+        int w = 360;
+        int h = 260;
+        int x = Math.max(20, UiScale.designWidth() - w - 100);
+        int y = 120;
+        scriptsPanel = new ScriptsPanelComponent("Scripts", x, y, w, h);
+    }
+
+    private void clampScriptsPanel() {
+        if (scriptsPanel == null) return;
+        int dw = UiScale.designWidth();
+        int dh = UiScale.designHeight();
+        scriptsPanel.setX(clamp(scriptsPanel.getX(), 0, Math.max(0, dw - scriptsPanel.getWidth())));
+        scriptsPanel.setY(clamp(scriptsPanel.getY(), 0, Math.max(0, dh - 20)));
     }
 
     private void ensureFloatingWindows() {

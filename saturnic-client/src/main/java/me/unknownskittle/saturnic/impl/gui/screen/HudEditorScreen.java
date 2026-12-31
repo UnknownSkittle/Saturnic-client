@@ -172,8 +172,8 @@ public class HudEditorScreen extends SaturnicScreen {
                 }
             }
         }
-        if (click.button() == 0) {
-            tryStartDraggingHudElement(click.x(), click.y());
+        if (click.button() == 0 || click.button() == 1) {
+            if (tryHandleHudElementClick(click.x(), click.y(), click.button())) return true;
         }
         return false;
     }
@@ -198,7 +198,7 @@ public class HudEditorScreen extends SaturnicScreen {
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
-    private void tryStartDraggingHudElement(double mouseX, double mouseY) {
+    private boolean tryHandleHudElementClick(double mouseX, double mouseY, int button) {
         int chatAnimationOffset = (int) ChatAnimationHelper.getAnimationOffset();
         int screenHeight = minecraft.getWindow().getGuiScaledHeight();
         int chatZoneTop = screenHeight - (screenHeight / 8);
@@ -217,12 +217,20 @@ public class HudEditorScreen extends SaturnicScreen {
             if (mouseX >= baseX && mouseX <= baseX + hud.width &&
                     mouseY >= renderY && mouseY <= renderY + hud.height) {
 
-                draggingElement = hud;
-                dragOffsetX = (int) mouseX - baseX;
-                dragOffsetY = (int) mouseY - renderY;
-                return;
+                if (hud.mouseClicked(mouseX, mouseY, button)) {
+                    return true;
+                }
+
+                if (button == 0) {
+                    draggingElement = hud;
+                    dragOffsetX = (int) mouseX - baseX;
+                    dragOffsetY = (int) mouseY - renderY;
+                    return true;
+                }
+                return false;
             }
         }
+        return false;
     }
 
     @Override

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/Saturnic-Logo.png" alt="Saturnic logo" width="180">
+
 # Saturnic
 
 **An open-source, modular anarchy client for Minecraft 1.21.11, built for PvE and automation.**

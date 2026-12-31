@@ -57,7 +57,8 @@ public final class Theme {
     }
 
     public static Color accent() {
-        return color().getStyledGlobalColor();
+        Color o = ThemeOverrides.get("accent");
+        return o != null ? o : color().getStyledGlobalColor();
     }
 
     public static Color accent(int alpha) {
@@ -65,7 +66,8 @@ public final class Theme {
     }
 
     public static Color accentDark() {
-        return color().getStyledSecondColor();
+        Color o = ThemeOverrides.get("accent2");
+        return o != null ? o : color().getStyledSecondColor();
     }
 
     public static int guiAlpha() {
@@ -74,6 +76,8 @@ public final class Theme {
     }
 
     public static Color panelBg() {
+        Color o = ThemeOverrides.get("panel");
+        if (o != null) return withAlpha(o, guiAlpha());
         return new Color(14, 14, 16, guiAlpha());
     }
 
@@ -107,11 +111,13 @@ public final class Theme {
     }
 
     public static Color text() {
-        return color().getStyledTextColor(255);
+        Color o = ThemeOverrides.get("text");
+        return o != null ? withAlpha(o, 255) : color().getStyledTextColor(255);
     }
 
     public static Color textSecondary() {
-        return color().getStyledTextSecondColor(255);
+        Color o = ThemeOverrides.get("text2");
+        return o != null ? withAlpha(o, 255) : color().getStyledTextSecondColor(255);
     }
 
     public static Color separator() {
@@ -125,10 +131,14 @@ public final class Theme {
     }
 
     public static Color dockBg() {
+        Color o = ThemeOverrides.get("dock");
+        if (o != null) return withAlpha(o, Math.max(170, guiAlpha()));
         return new Color(12, 12, 14, Math.max(170, guiAlpha()));
     }
 
     public static Color topBarBg() {
+        Color o = ThemeOverrides.get("topbar");
+        if (o != null) return withAlpha(o, Math.max(180, guiAlpha()));
         return new Color(12, 12, 14, Math.max(180, guiAlpha()));
     }
 

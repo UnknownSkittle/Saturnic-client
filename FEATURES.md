@@ -257,7 +257,11 @@ HUD elements are draggable in the HUD editor and each expose position/alignment 
 | TPS | Displays server TPS. |
 | TotemCount | Displays the number of totems in the inventory. |
 | Uptime | Displays total Minecraft runtime. |
-| Watermark | Displays the client watermark. |
+| Watermark | Displays the Saturnic icon watermark. |
+| MPRIS | Shows currently playing media (Linux/playerctl first; macOS/Windows best-effort). |
+| PcSpecs | Shows PC specs (OS/CPU cores/RAM/GPU/FPS/Java). |
+| ServerInfo | Shows current server/IP and ping. |
+| Biome | Shows current biome. |
 | Weather | Displays current weather. |
 
 ---

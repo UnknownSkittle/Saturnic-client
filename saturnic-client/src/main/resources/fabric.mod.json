@@ -9,6 +9,7 @@
     "sources": "https://github.com/Unknown_Skittle/Saturnic"
   },
   "license": "GPL-3.0-only",
+  "icon": "assets/saturnic/icon.png",
   "environment": "*",
   "entrypoints": {
     "client": [

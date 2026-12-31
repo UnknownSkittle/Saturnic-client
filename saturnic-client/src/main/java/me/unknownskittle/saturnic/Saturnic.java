@@ -10,6 +10,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import me.unknownskittle.saturnic.impl.script.LuaScriptManager;
+import me.unknownskittle.saturnic.impl.client.ClientBranding;
+import me.unknownskittle.saturnic.impl.gui.theme.LuaThemeManager;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.util.Tuple;
@@ -40,6 +43,8 @@ public class Saturnic implements ClientModInitializer {
 
     public static ClickGuiScreen CLICK_GUI_SCREEN;
     public static HudEditorScreen HUD_EDITOR_SCREEN;
+    public static ScriptEditorScreen SCRIPT_EDITOR_SCREEN;
+    public static SettingsScreen SETTINGS_SCREEN;
     public static SocialsScreen SOCIALS_SCREEN;
     public static ConfigScreen CONFIG_SCREEN;
     public static PluginScreen PLUGIN_SCREEN;
@@ -57,6 +62,8 @@ public class Saturnic implements ClientModInitializer {
 
         CLICK_GUI_SCREEN = new ClickGuiScreen();
         HUD_EDITOR_SCREEN = new HudEditorScreen();
+        SCRIPT_EDITOR_SCREEN = new ScriptEditorScreen();
+        SETTINGS_SCREEN = new SettingsScreen();
         SOCIALS_SCREEN = new SocialsScreen();
         CONFIG_SCREEN = new ConfigScreen();
         PLUGIN_SCREEN = new PluginScreen();
@@ -69,9 +76,11 @@ public class Saturnic implements ClientModInitializer {
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             START_TIME = System.currentTimeMillis();
+            ClientBranding.applyWindowIcon();
 
             CONFIG_SERVICE.loadPluginsState();
 
+            LuaScriptManager.get().discoverAndRegister();
             CONFIG_SERVICE.loadFeatures();
             FEATURE_SERVICE.getStorage().getByClass(
                     me.unknownskittle.saturnic.impl.feature.client.ClickGuiFeature.class)
@@ -84,6 +93,8 @@ public class Saturnic implements ClientModInitializer {
                 DISPLAY_NAME = CONFIG_SERVICE.loadName();
             COMMAND_SERVICE.getExecutor().setPrefix(CONFIG_SERVICE.loadPrefix());
             CONFIG_SERVICE.loadMacros();
+            LuaScriptManager.get().init();
+            LuaThemeManager.get().loadSavedTheme();
 
             if (AnarchyModDownloadScreen.shouldPrompt()) {
                 client.execute(() -> client.setScreen(new AnarchyModDownloadScreen(client.screen)));

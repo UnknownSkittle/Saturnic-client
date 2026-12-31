@@ -37,6 +37,7 @@
     "MixinItemInHandRenderer",
     "MixinKeyboardHandler",
     "MixinLevelRenderer",
+    "MixinLoadingOverlay",
     "MixinLocalPlayer",
     "MixinMinecraft",
     "MixinMultiPlayerGameMode",

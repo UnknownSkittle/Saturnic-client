@@ -167,6 +167,10 @@ public abstract class HudElementFeature extends Feature {
         return clamped;
     }
 
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return false;
+    }
+
     public void renderItems(GuiGraphics context) {
         ItemRenderer itemRenderer = MC.getItemRenderer();
         Font textRenderer = MC.font;
