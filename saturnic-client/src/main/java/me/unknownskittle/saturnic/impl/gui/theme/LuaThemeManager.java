@@ -23,6 +23,8 @@ public final class LuaThemeManager {
     private final List<String> themes = new ArrayList<>();
     private final List<LuaThemePanel> customPanels = new ArrayList<>();
     private String active = "Default";
+    private LuaTable customClickGui = null;
+    private Globals activeGlobals = null;
 
     private LuaThemeManager() {}
 
@@ -48,11 +50,15 @@ public final class LuaThemeManager {
     public synchronized List<String> getThemes() { return new ArrayList<>(themes); }
     public synchronized List<LuaThemePanel> getCustomPanels() { return new ArrayList<>(customPanels); }
     public String getActive() { return active; }
+    public synchronized boolean hasCustomClickGui() { return customClickGui != null; }
+    public synchronized LuaTable getCustomClickGui() { return customClickGui; }
 
     public synchronized void applyDefault() {
         active = "Default";
         ThemeOverrides.clear();
         customPanels.clear();
+        customClickGui = null;
+        activeGlobals = null;
         saveActive();
     }
 
@@ -66,18 +72,23 @@ public final class LuaThemeManager {
         }
         ThemeOverrides.clear();
         customPanels.clear();
+        customClickGui = null;
+        activeGlobals = null;
         try {
             Globals g = sandboxedGlobals();
             installApi(g);
             String src = Files.readString(file, StandardCharsets.UTF_8);
             g.load(src, "@theme-" + name).call();
             active = name;
+            activeGlobals = g;
             ThemeOverrides.setActiveTheme(name);
             saveActive();
             CHAT_SERVICE.sendRaw("§a[Theme] Applied theme: " + name);
         } catch (Throwable t) {
             ThemeOverrides.clear();
             customPanels.clear();
+            customClickGui = null;
+            activeGlobals = null;
             active = "Default";
             CHAT_SERVICE.sendRaw("§c[Theme] Failed to load theme: " + root(t));
         }
@@ -127,6 +138,57 @@ panels.register({
     {type="button", text="Open Scripts IDE", action="screen:scripts"}
   }
 })
+
+-- Optional: COMPLETELY replace the ClickGUI
+-- Uncomment to use a custom Lua-rendered ClickGUI.
+--[[
+ui.set_clickgui({
+  init = function(ctx) end,
+  render = function(ctx)
+    ctx.fill(0, 0, ctx.width, ctx.height, "#CC0F0A14")
+    ctx.text("My Custom ClickGUI", 20, 20, "#FFFFFF", true)
+    ctx.text("Press ESC to close", 20, 36, "#C4B5D6", true)
+    local y = 60
+    local cats = ctx.categories()
+    for i=1,#cats do
+      local cat = cats[i]
+      ctx.text(cat.name, 20, y, "#A855F7", true)
+      y = y + 14
+      local feats = cat.features
+      for j=1,#feats do
+        local f = feats[j]
+        local color = f.enabled and "#A855F7" or "#AAAAAA"
+        ctx.text((f.enabled and "[x] " or "[ ] ") .. f.name, 30, y, color, true)
+        y = y + 12
+        if y > ctx.height - 20 then return end
+      end
+      y = y + 6
+    end
+  end,
+  mouseClicked = function(ctx, mx, my, button)
+    -- simple example: toggle by clicking rows (basic hit test)
+    local y = 60
+    local cats = ctx.categories()
+    for i=1,#cats do
+      local cat = cats[i]
+      y = y + 14
+      local feats = cat.features
+      for j=1,#feats do
+        local f = feats[j]
+        if mx >= 30 and mx <= 260 and my >= y and my <= y + 12 then
+          ctx.toggleFeature(f.name)
+          return true
+        end
+        y = y + 12
+        if y > ctx.height - 20 then return false end
+      end
+      y = y + 6
+    end
+    return false
+  end,
+  keyPressed = function(ctx, key, scan, mods) return false end
+})
+]]
 """;
         try { Files.writeString(p, tpl, StandardCharsets.UTF_8); } catch (Exception ignored) {}
     }
@@ -169,6 +231,21 @@ panels.register({
             }
         });
         g.set("panels", panels);
+
+        LuaTable ui = new LuaTable();
+        ui.set("set_clickgui", new OneArgFunction() {
+            @Override public LuaValue call(LuaValue v) {
+                if (v != null && v.istable()) customClickGui = v.checktable();
+                return LuaValue.NIL;
+            }
+        });
+        ui.set("clear_clickgui", new ZeroArgFunction() {
+            @Override public LuaValue call() { customClickGui = null; return LuaValue.NIL; }
+        });
+        ui.set("has_clickgui", new ZeroArgFunction() {
+            @Override public LuaValue call() { return LuaValue.valueOf(customClickGui != null); }
+        });
+        g.set("ui", ui);
     }
 
     private Globals sandboxedGlobals() {

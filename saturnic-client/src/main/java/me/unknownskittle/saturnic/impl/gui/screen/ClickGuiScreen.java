@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import me.unknownskittle.saturnic.impl.gui.Theme;
 import me.unknownskittle.saturnic.impl.gui.UiScale;
 import me.unknownskittle.saturnic.impl.client.ClientBranding;
+import me.unknownskittle.saturnic.impl.gui.theme.LuaThemeManager;
+import me.unknownskittle.saturnic.impl.gui.theme.LuaClickGuiBridge;
 import me.unknownskittle.saturnic.impl.gui.base.SaturnicScreen;
 import me.unknownskittle.saturnic.impl.gui.component.ConsolePanelComponent;
 import me.unknownskittle.saturnic.impl.gui.component.ScriptsPanelComponent;
@@ -86,6 +88,8 @@ public class ClickGuiScreen extends SaturnicScreen {
         lastDesignW = -1;
         lastDesignH = -1;
         refreshPanels();
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) LuaClickGuiBridge.callInit(customGui);
     }
 
     public void refreshPanels() {
@@ -269,6 +273,18 @@ public class ClickGuiScreen extends SaturnicScreen {
         int smy = UiScale.mouseY(mouseY);
 
         UiScale.apply(context);
+
+        // Lua custom clickgui (full replacement)
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) {
+            boolean ok = LuaClickGuiBridge.render(customGui, context, smx, smy);
+            if (ok) {
+                UiScale.restore(context);
+                super.render(context, mouseX, mouseY, delta);
+                return;
+            }
+            // if custom render fails, fall back to default
+        }
 
         renderTopBar(context, smx, smy);
         renderDock(context, smx, smy);
@@ -531,6 +547,12 @@ public class ClickGuiScreen extends SaturnicScreen {
         double smy = UiScale.mouseY(click.y());
         int button = click.button();
 
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) {
+            boolean handled = LuaClickGuiBridge.callMouse(customGui, "mouseClicked", null, (int)smx, (int)smy, button);
+            return handled || super.mouseClicked(click, bl);
+        }
+
         // Top bar interactions
         if (handleTopBarClick(smx, smy, button)) return true;
 
@@ -679,6 +701,11 @@ public class ClickGuiScreen extends SaturnicScreen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         double smx = UiScale.mouseX(mouseX);
         double smy = UiScale.mouseY(mouseY);
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) {
+            boolean handled = LuaClickGuiBridge.callMouse(customGui, "mouseScrolled", null, (int)smx, (int)smy, (int)verticalAmount);
+            return handled || super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        }
 
         if (windowsOpen) {
             for (int i = floatingWindows.size() - 1; i >= 0; i--) {
@@ -748,6 +775,11 @@ public class ClickGuiScreen extends SaturnicScreen {
     public boolean mouseReleased(MouseButtonEvent event) {
         double smx = UiScale.mouseX(event.x());
         double smy = UiScale.mouseY(event.y());
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) {
+            boolean handled = LuaClickGuiBridge.callMouse(customGui, "mouseReleased", null, (int)smx, (int)smy, event.button());
+            return handled || super.mouseReleased(event);
+        }
 
         draggingCategory = false;
         draggedCategory = null;
@@ -775,6 +807,13 @@ public class ClickGuiScreen extends SaturnicScreen {
     @Override
     public boolean keyPressed(KeyEvent keyInput) {
         int keyCode = keyInput.input();
+
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+            boolean handled = LuaClickGuiBridge.callKey(customGui, null, 0, 0, keyCode, keyInput.scancode(), keyInput.modifiers());
+            return handled || super.keyPressed(keyInput);
+        }
 
         if (searchFocused) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -814,6 +853,11 @@ public class ClickGuiScreen extends SaturnicScreen {
 
     @Override
     public boolean charTyped(CharacterEvent input) {
+        var customGui = LuaThemeManager.get().getCustomClickGui();
+        if (customGui != null) {
+            boolean handled = LuaClickGuiBridge.callChar(customGui, null, 0, 0, input.codepointAsString());
+            return handled || super.charTyped(input);
+        }
         if (searchFocused) {
             String s = input.codepointAsString();
             if (s != null && !s.isEmpty()) {

@@ -71,8 +71,63 @@ panels.register({
 - `screen:clickgui`
 - `theme:default`
 
+## Replace the ClickGUI completely (Lua)
+
+A theme can fully replace the default ClickGUI by registering `ui.set_clickgui(...)`.
+
+```lua
+ui.set_clickgui({
+  init = function(ctx) end,
+
+  render = function(ctx)
+    -- full custom drawing
+    ctx.fill(0, 0, ctx.width, ctx.height, "#CC0F0A14")
+    ctx.text("My Custom GUI", 20, 20, "#FFFFFF", true)
+
+    local y = 50
+    for _, cat in ipairs(ctx.categories()) do
+      ctx.text(cat.name, 20, y, "#A855F7", true)
+      y = y + 14
+      for _, f in ipairs(cat.features) do
+        local c = f.enabled and "#A855F7" or "#AAAAAA"
+        ctx.text((f.enabled and "[x] " or "[ ] ") .. f.name, 30, y, c, true)
+        y = y + 12
+      end
+      y = y + 6
+    end
+  end,
+
+  mouseClicked = function(ctx, mx, my, button)
+    -- return true if handled
+    return false
+  end,
+
+  mouseReleased = function(ctx, mx, my, button) return false end,
+  mouseScrolled = function(ctx, mx, my, amount) return false end,
+  keyPressed = function(ctx, key, scan, mods) return false end,
+  charTyped = function(ctx, ch) return false end
+})
+```
+
+### `ctx` (custom ClickGUI context)
+- `ctx.width`, `ctx.height`, `ctx.mouseX`, `ctx.mouseY`, `ctx.theme`
+- `ctx.fill(x,y,w,h,color)` / `ctx.rect(x,y,w,h,color)` (color: `#RRGGBB`, `#AARRGGBB`, or `r,g,b,a`)
+- `ctx.text(str,x,y,color,shadow)` / `ctx.textWidth(str)`
+- `ctx.logo(x,y,size)`
+- `ctx.categories()` -> categories/modules list (`name`, `features[]` with `name`, `description`, `enabled`)
+- `ctx.toggleFeature(name)` / `ctx.isFeatureEnabled(name)`
+- `ctx.open("scripts"|"settings"|"hudeditor"|"clickgui")`
+- `ctx.command("toggle esp")`
+
+Notes:
+- ESC still closes the screen.
+- If the custom GUI errors, Saturnic falls back to the default ClickGUI.
+- This is a safe baseline API (no raw MC rendering/objects exposed).
+
 ## Notes / limitations
 
 - This is a safe baseline (sandboxed Lua, no OS/IO/Java reflection).
-- Theme Lua currently customizes colors and simple panels/buttons (not full arbitrary GUI drawing yet).
+- Theme Lua can customize colors, register simple settings panels, and **fully replace ClickGUI rendering/input** via `ui.set_clickgui(...)`.
+- The custom ClickGUI API is intentionally minimal/safe (draw primitives + module list/actions), not full raw Minecraft GUI access.
 - For more advanced behavior, use script modules (`SCRIPTING.md`) and custom panels for quick actions.
+

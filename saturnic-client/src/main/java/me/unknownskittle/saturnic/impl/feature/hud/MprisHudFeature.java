@@ -7,6 +7,7 @@ import me.unknownskittle.saturnic.api.event.impl.PreTickEvent;
 import me.unknownskittle.saturnic.api.model.feature.HudElementFeature;
 import me.unknownskittle.saturnic.api.model.setting.IntSetting;
 import me.unknownskittle.saturnic.api.model.setting.KeyBindSetting;
+import me.unknownskittle.saturnic.api.model.setting.EnumSetting;
 import me.unknownskittle.saturnic.impl.client.ClientBranding;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -30,7 +31,10 @@ import static me.unknownskittle.saturnic.api.SaturnicApi.*;
 @RegisterFeature
 public class MprisHudFeature extends HudElementFeature {
 
+    public enum VisualizerMode { Simulated, CAVA }
+
     public final IntSetting refreshSeconds = addSetting(new IntSetting("RefreshSec", 2, 1, 10));
+    public final EnumSetting<VisualizerMode> visualizer = addSetting(new EnumSetting<>("Visualizer", VisualizerMode.Simulated));
     public final KeyBindSetting prevKey = addSetting(new KeyBindSetting("PrevKey", KeyBindSetting.KEY_NONE));
     public final KeyBindSetting playPauseKey = addSetting(new KeyBindSetting("PlayPauseKey", KeyBindSetting.KEY_NONE));
     public final KeyBindSetting nextKey = addSetting(new KeyBindSetting("NextKey", KeyBindSetting.KEY_NONE));
@@ -53,6 +57,9 @@ public class MprisHudFeature extends HudElementFeature {
     // visualizer
     private final float[] bars = new float[18];
     private long lastVizMs = 0;
+    private volatile Process cavaProcess = null;
+    private volatile Thread cavaThread = null;
+    private volatile boolean cavaWanted = false;
 
     private record State(String status, String artist, String title, String artUrl) {}
 
@@ -66,6 +73,8 @@ public class MprisHudFeature extends HudElementFeature {
         if (KEYBIND_SERVICE.isPressedToggle(playPauseKey)) runPlayerctl("play-pause");
         if (KEYBIND_SERVICE.isPressedToggle(nextKey)) runPlayerctl("next");
 
+        updateVisualizerSource();
+
         long now = System.currentTimeMillis();
         if (polling) return;
         if (now - lastPollMs < refreshSeconds.get() * 1000L) return;
@@ -76,6 +85,87 @@ public class MprisHudFeature extends HudElementFeature {
             catch (Throwable t) { state.set(new State("Error", "", "Media unavailable", "")); }
             finally { polling = false; }
         });
+    }
+
+    private void updateVisualizerSource() {
+        boolean wantCava = this.isEnabled() && visualizer.get() == VisualizerMode.CAVA;
+        if (wantCava && !cavaWanted) startCava();
+        if (!wantCava && cavaWanted) stopCava();
+    }
+
+    private synchronized void startCava() {
+        if (cavaWanted) return;
+        cavaWanted = true;
+        try {
+            Path cfg = CONFIG_SERVICE.getDirectoryProvider().getBaseDir().toPath().resolve("cache").resolve("saturnic-cava.conf");
+            Files.createDirectories(cfg.getParent());
+            String conf = """
+[general]
+framerate = 30
+bars = 18
+
+[input]
+method = pulse
+
+[output]
+method = raw
+raw_target = /dev/stdout
+data_format = ascii
+ascii_max_range = 100
+bar_delimiter = 59
+frame_delimiter = 10
+""";
+            Files.writeString(cfg, conf);
+            ProcessBuilder pb = new ProcessBuilder("cava", "-p", cfg.toString());
+            pb.redirectErrorStream(true);
+            final Process p = pb.start();
+            cavaProcess = p;
+            cavaThread = new Thread(() -> readCava(p), "saturnic-cava");
+            cavaThread.setDaemon(true);
+            cavaThread.start();
+        } catch (Throwable t) {
+            cavaWanted = false;
+            stopCava();
+        }
+    }
+
+    private void readCava(Process p) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            String line;
+            while (cavaWanted && (line = br.readLine()) != null) {
+                parseCavaLine(line);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cavaWanted) {
+                // process ended unexpectedly; mark not wanted so we can retry later
+                cavaWanted = false;
+            }
+        }
+    }
+
+    private void parseCavaLine(String line) {
+        if (line == null || line.isBlank()) return;
+        String[] parts = line.trim().split(";");
+        int n = Math.min(parts.length, bars.length);
+        for (int i = 0; i < n; i++) {
+            try {
+                float v = Integer.parseInt(parts[i].trim()) / 100.0f;
+                if (v < 0f) v = 0f; if (v > 1f) v = 1f;
+                bars[i] = bars[i] + (v - bars[i]) * 0.45f;
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private synchronized void stopCava() {
+        cavaWanted = false;
+        Process p = cavaProcess;
+        cavaProcess = null;
+        if (p != null) {
+            try { p.destroy(); } catch (Throwable ignored) {}
+            try { p.destroyForcibly(); } catch (Throwable ignored) {}
+        }
+        cavaThread = null;
     }
 
     private State queryMedia() {
@@ -298,21 +388,26 @@ public class MprisHudFeature extends HudElementFeature {
 
     private void drawVisualizer(GuiGraphics g, int x, int y, int w, int h, boolean playing) {
         long now = System.currentTimeMillis();
-        if (now - lastVizMs > 60) {
+        boolean useCava = visualizer.get() == VisualizerMode.CAVA && cavaWanted;
+        if (!useCava && now - lastVizMs > 60) {
             lastVizMs = now;
             for (int i = 0; i < bars.length; i++) {
                 float target;
                 if (playing) {
+                    // smooth deterministic-ish animation (not random noise)
                     double t = now / 180.0;
                     double wave = (Math.sin(t + i * 0.55) + 1.0) * 0.25;
                     double wave2 = (Math.sin(t * 1.7 + i * 0.35) + 1.0) * 0.25;
-                    double noise = (Math.random() * 0.35);
-                    target = (float) Math.min(1.0, 0.15 + wave + wave2 + noise);
+                    double pulse = (Math.sin(t * 0.9) + 1.0) * 0.10;
+                    target = (float) Math.min(1.0, 0.12 + wave + wave2 + pulse);
                 } else {
                     target = 0.05f + (i % 3) * 0.01f;
                 }
                 bars[i] = bars[i] + (target - bars[i]) * 0.35f;
             }
+        } else if (useCava && !playing) {
+            // decay when paused
+            for (int i = 0; i < bars.length; i++) bars[i] *= 0.92f;
         }
 
         int barCount = bars.length;
