@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "saturnic-api",
+  "version": "${version}",
+
+  "name": "Saturnic API",
+  "description": "The API for the Saturnic client.",
+  "authors": ["Unknown_Skittle"],
+  "license": "GPL-3.0-only",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "me.unknownskittle.saturnic.api.SaturnicApi"
+    ]
+  },
+  "mixins": [
+    "saturnic-api.mixins.json"
+  ],
+
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version}"
+  }
+}

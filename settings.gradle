@@ -13,5 +13,5 @@ pluginManagement {
 }
 rootProject.name = "Saturnic"
 
-include(":nami-api")
-include(":nami-client")
+include(":saturnic-api")
+include(":saturnic-client")

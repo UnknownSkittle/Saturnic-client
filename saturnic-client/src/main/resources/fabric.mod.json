@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "saturnic-client",
+  "version": "${version}",
+  "name": "Saturnic Client",
+  "description": "A high-performance, modular client for anarchy servers.",
+  "authors": ["Unknown_Skittle"],
+  "contact": {
+    "sources": "https://github.com/Unknown_Skittle/Saturnic"
+  },
+  "license": "GPL-3.0-only",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "me.unknownskittle.saturnic.Saturnic"
+    ]
+  },
+  "mixins": [
+    "saturnic.mixins.json",
+    "saturnic.mixins.sodium.json"
+  ],
+  "accessWidener": "META-INF/saturnic.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.18.2",
+    "fabric": "*",
+    "minecraft": "1.21.11",
+    "saturnic-api": "*"
+  }
+}

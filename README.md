@@ -97,7 +97,7 @@ cd Saturnic-client
 ./gradlew build      # Windows: gradlew.bat build
 ```
 
-The client JAR is written to `nami-client/build/libs/` and includes the `saturnic-api` dependency.
+The client JAR is written to `saturnic-client/build/libs/` and includes the `saturnic-api` dependency.
 
 To start a development client, run `./gradlew client`.
 

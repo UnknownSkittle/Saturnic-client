@@ -11,7 +11,7 @@ allprojects {
 
 tasks.register("client") {
     group = "run"
-    dependsOn(":nami-client:runClient")
+    dependsOn(":saturnic-client:runClient")
 }
 
 java {

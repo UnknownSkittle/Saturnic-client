@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "me.unknownskittle.saturnic.mixin.sodium",
+  "client": [
+    "SodiumWorldRendererMixin"
+  ]
+}
