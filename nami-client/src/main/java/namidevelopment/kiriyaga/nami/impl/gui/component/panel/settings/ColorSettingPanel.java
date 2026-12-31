@@ -1,9 +1,8 @@
 package namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings;
 
 import namidevelopment.kiriyaga.api.model.setting.ColorSetting;
-import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
-import namidevelopment.kiriyaga.api.util.ColorUtils;
 import namidevelopment.kiriyaga.api.util.render.RectangleRenderState;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,20 +15,19 @@ import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public class ColorSettingPanel extends BasePanel {
 
-    private static final int HEIGHT = 13;
-    private static final int PADDING = 3;
+    private static final int HEADER_HEIGHT = Theme.ROW_HEIGHT;
+    private static final int PADDING = Theme.ROW_PADDING_X;
 
     private final ColorSetting setting;
-    private boolean expanded = false;
+    private boolean pickerExpanded = false;
 
-    private static final int SV_SIZE = 80;
-    private static final int HUE_HEIGHT = 6;
-    private static final int ALPHA_WIDTH = 6;
-    private static final int SV_HUE_PADDING = 3;
+    private static final int HUE_HEIGHT = 8;
+    private static final int ALPHA_WIDTH = 10;
+    private static final int GAP = 4;
 
-    private int lastSvX, lastSvY;
-    private int lastHueX, lastHueY;
-    private int lastAlphaX, lastAlphaY;
+    private int lastSvX, lastSvY, lastSvW, lastSvH;
+    private int lastHueX, lastHueY, lastHueW;
+    private int lastAlphaX, lastAlphaY, lastAlphaH;
 
     private boolean draggingSV = false;
     private boolean draggingHue = false;
@@ -37,80 +35,96 @@ public class ColorSettingPanel extends BasePanel {
 
     public ColorSettingPanel(ColorSetting setting) {
         this.setting = setting;
-        this.height = HEIGHT;
+        this.height = HEADER_HEIGHT;
     }
 
     @Override
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
-        boolean hovered = isHovered(mouseX, mouseY);
+        boolean hovered = isHoveredHeader(mouseX, mouseY);
 
-        ColorFeature colorFeature = getColorFeature();
-        Color textColor = colorFeature.getStyledTextColor(255);
+        drawRowBackground(context, mouseX, mouseY, false);
+        FONT_SERVICE.drawText(context, setting.getName(), x + PADDING, y + (HEADER_HEIGHT - FONT_SERVICE.getHeight()) / 2, toRGBA(Theme.text()), true);
 
-        int textY = y + (HEIGHT - 8) / 2 + 1;
-        int textX = x + PADDING + (hovered ? 1 : 0);
-        FONT_SERVICE.drawText(context, setting.getName(), textX, textY, toRGBA(textColor), true);
-
-        int colorSize = HEIGHT - 4;
+        int colorSize = HEADER_HEIGHT - 10;
         int colorX = x + width - PADDING - colorSize;
-        int colorY = y + 2;
-        fillRect(context, colorX, colorY, colorX + colorSize, colorY + colorSize, toRGBA(new Color(setting.getRed(), setting.getGreen(), setting.getBlue(), setting.getAlpha())));
+        int colorY = y + 5;
+        fillRect(context, colorX, colorY, colorX + colorSize, colorY + colorSize,
+                toRGBA(new Color(setting.getRed(), setting.getGreen(), setting.getBlue(), setting.getAlpha())));
+        // border
+        int border = toRGBA(new Color(80, 80, 80, 200));
+        context.fill(colorX, colorY, colorX + colorSize, colorY + 1, border);
+        context.fill(colorX, colorY + colorSize - 1, colorX + colorSize, colorY + colorSize, border);
+        context.fill(colorX, colorY, colorX + 1, colorY + colorSize, border);
+        context.fill(colorX + colorSize - 1, colorY, colorX + colorSize, colorY + colorSize, border);
 
-        if (expanded) {
-            int contentRight = x + width - PADDING - ALPHA_WIDTH;
-            int contentWidth = contentRight - (x + PADDING);
+        if (pickerExpanded) {
+            int innerX = x + PADDING;
+            int innerW = width - PADDING * 2 - ALPHA_WIDTH - GAP;
+            int svSize = Math.max(40, Math.min(innerW, 120));
+            lastSvW = innerW;
+            lastSvH = svSize;
+            lastSvX = innerX;
+            lastSvY = y + HEADER_HEIGHT + GAP;
+            renderSVSquare(context, lastSvX, lastSvY, lastSvW, lastSvH);
 
-            lastSvX = x + PADDING;
-            lastSvY = y + HEIGHT + SV_HUE_PADDING;
-            renderSVSquare(context, lastSvX, lastSvY, SV_SIZE);
+            lastHueX = innerX;
+            lastHueY = lastSvY + lastSvH + GAP;
+            lastHueW = innerW;
+            renderHueSlider(context, lastHueX, lastHueY, lastHueW, HUE_HEIGHT);
 
-            lastHueX = lastSvX;
-            lastHueY = lastSvY + SV_SIZE + SV_HUE_PADDING;
-            renderHueSlider(context, lastHueX, lastHueY, contentWidth, HUE_HEIGHT);
-
-            lastAlphaX = x + width - PADDING - ALPHA_WIDTH;
+            lastAlphaX = innerX + innerW + GAP;
             lastAlphaY = lastSvY;
-            renderAlphaSlider(context, lastAlphaX, lastAlphaY, ALPHA_WIDTH, SV_SIZE);
+            lastAlphaH = lastSvH;
+            renderAlphaSlider(context, lastAlphaX, lastAlphaY, ALPHA_WIDTH, lastAlphaH);
         }
     }
 
+    private boolean isHoveredHeader(int mouseX, int mouseY) {
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + HEADER_HEIGHT;
+    }
 
     @Override
     public void onRightClick() {
-        expanded = !expanded;
-        height = expanded ? HEIGHT + SV_SIZE + HUE_HEIGHT + SV_HUE_PADDING * 2 : HEIGHT;
+        pickerExpanded = !pickerExpanded;
+        height = pickerExpanded ? HEADER_HEIGHT + GAP + Math.max(40, Math.min(width - PADDING * 2 - ALPHA_WIDTH - GAP, 120)) + GAP + HUE_HEIGHT + GAP : HEADER_HEIGHT;
     }
-
 
     @Override
     public boolean mouseClicked(int mouseX, int mouseY, int button) {
-        if (button == 1 && isHovered(mouseX, mouseY)) {
+        if (button == 1 && isHoveredHeader(mouseX, mouseY)) {
             onRightClick();
             return true;
         }
 
-        if (!expanded || button != 0) return false;
+        if (button == 0 && isHoveredHeader(mouseX, mouseY) && !pickerExpanded) {
+            // left click on header also opens picker for usability
+            onRightClick();
+            return true;
+        }
 
-        if (mouseX >= lastHueX && mouseX <= lastHueX + (width - PADDING * 2 - ALPHA_WIDTH) && mouseY >= lastHueY && mouseY <= lastHueY + HUE_HEIGHT) {
+        if (!pickerExpanded || button != 0) return false;
+
+        if (mouseX >= lastHueX && mouseX <= lastHueX + lastHueW && mouseY >= lastHueY && mouseY <= lastHueY + HUE_HEIGHT) {
             updateHue(mouseX);
             draggingHue = true;
             return true;
         }
 
-        if (mouseX >= lastSvX && mouseX <= lastSvX + (width - PADDING * 2 - ALPHA_WIDTH) && mouseY >= lastSvY && mouseY <= lastSvY + SV_SIZE) {
+        if (mouseX >= lastSvX && mouseX <= lastSvX + lastSvW && mouseY >= lastSvY && mouseY <= lastSvY + lastSvH) {
             updateSV(mouseX, mouseY);
             draggingSV = true;
             return true;
         }
 
-        if (mouseX >= lastAlphaX && mouseX <= lastAlphaX + ALPHA_WIDTH && mouseY >= lastAlphaY && mouseY <= lastAlphaY + SV_SIZE) {
+        if (mouseX >= lastAlphaX && mouseX <= lastAlphaX + ALPHA_WIDTH && mouseY >= lastAlphaY && mouseY <= lastAlphaY + lastAlphaH) {
             updateAlpha(mouseY);
             draggingAlpha = true;
             return true;
         }
-        return false;
-    }
 
+        // consume clicks inside expanded area
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+    }
 
     @Override
     public void mouseDragged(int mouseX, int mouseY, int button) {
@@ -131,8 +145,8 @@ public class ColorSettingPanel extends BasePanel {
 
     private void updateSV(double mouseX, double mouseY) {
         float[] hsb = Color.RGBtoHSB(setting.getRed(), setting.getGreen(), setting.getBlue(), null);
-        float sat = (float)((mouseX - lastSvX) / (float)(width - PADDING * 2 - ALPHA_WIDTH));
-        float bri = 1f - (float)((mouseY - lastSvY) / SV_SIZE);
+        float sat = (float) ((mouseX - lastSvX) / (float) Math.max(1, lastSvW));
+        float bri = 1f - (float) ((mouseY - lastSvY) / (float) Math.max(1, lastSvH));
         sat = Math.max(0f, Math.min(1f, sat));
         bri = Math.max(0f, Math.min(1f, bri));
 
@@ -143,7 +157,7 @@ public class ColorSettingPanel extends BasePanel {
 
     private void updateHue(double mouseX) {
         float[] hsb = Color.RGBtoHSB(setting.getRed(), setting.getGreen(), setting.getBlue(), null);
-        float hue = (float)((mouseX - lastHueX) / (float)(width - PADDING * 2 - ALPHA_WIDTH));
+        float hue = (float) ((mouseX - lastHueX) / (float) Math.max(1, lastHueW));
         hue = Math.max(0f, Math.min(1f, hue));
 
         int rgb = Color.HSBtoRGB(hue, hsb[1], hsb[2]);
@@ -152,30 +166,32 @@ public class ColorSettingPanel extends BasePanel {
     }
 
     private void updateAlpha(double mouseY) {
-        float alpha = (float)(1f - (mouseY - lastAlphaY) / SV_SIZE);
+        float alpha = 1f - (float) ((mouseY - lastAlphaY) / (float) Math.max(1, lastAlphaH));
         alpha = Math.max(0f, Math.min(1f, alpha));
-        setting.setValue(setting.getRed(), setting.getGreen(), setting.getBlue(), (int)(alpha * 255));
+        setting.setValue(setting.getRed(), setting.getGreen(), setting.getBlue(), (int) (alpha * 255));
     }
 
-    private void renderSVSquare(GuiGraphics context, int x, int y, int size) {
+    private void renderSVSquare(GuiGraphics context, int x, int y, int w, int h) {
         float[] hsb = Color.RGBtoHSB(setting.getRed(), setting.getGreen(), setting.getBlue(), null);
         float hue = hsb[0];
-
-        for (int i = 0; i < size; i++) {
-            for (int j = 0; j < size; j++) {
-                float sat = i / (float) size;
-                float bri = 1f - j / (float) size;
+        // draw in small steps for performance
+        int step = 2;
+        for (int i = 0; i < w; i += step) {
+            for (int j = 0; j < h; j += step) {
+                float sat = i / (float) Math.max(1, w - 1);
+                float bri = 1f - j / (float) Math.max(1, h - 1);
                 int c = toRGBA(Color.getHSBColor(hue, sat, bri));
-                fillRect(context, x + i, y + j, x + i + 1, y + j + 1, c);
+                fillRect(context, x + i, y + j, Math.min(x + i + step, x + w), Math.min(y + j + step, y + h), c);
             }
         }
     }
 
     private void renderHueSlider(GuiGraphics context, int x, int y, int width, int height) {
-        float step = 1f / width;
-        for (int i = 0; i < width; i++) {
-            int c = toRGBA(Color.getHSBColor(i * step, 1f, 1f));
-            fillRect(context, x + i, y, x + i + 1, y + height, c);
+        int step = 2;
+        for (int i = 0; i < width; i += step) {
+            float hue = i / (float) Math.max(1, width - 1);
+            int c = toRGBA(Color.getHSBColor(hue, 1f, 1f));
+            fillRect(context, x + i, y, Math.min(x + i + step, x + width), y + height, c);
         }
     }
 
@@ -183,10 +199,11 @@ public class ColorSettingPanel extends BasePanel {
         int r = setting.getRed();
         int g = setting.getGreen();
         int b = setting.getBlue();
-        for (int i = 0; i < height; i++) {
-            float alpha = 1f - ((float)i / height);
-            int c = toRGBA(new Color(r, g, b, (int)(alpha * 255)));
-            fillRect(context, x, y + i, x + width, y + i + 1, c);
+        int step = 2;
+        for (int i = 0; i < height; i += step) {
+            float alpha = 1f - ((float) i / Math.max(1, height - 1));
+            int c = toRGBA(new Color(r, g, b, (int) (alpha * 255)));
+            fillRect(context, x, y + i, x + width, Math.min(y + i + step, y + height), c);
         }
     }
 
@@ -202,5 +219,5 @@ public class ColorSettingPanel extends BasePanel {
     protected boolean isEnabled() { return true; }
 
     @Override
-    protected Color getTextColor() { return getColorFeature().getStyledTextColor(255); }
+    protected Color getTextColor() { return Theme.text(); }
 }

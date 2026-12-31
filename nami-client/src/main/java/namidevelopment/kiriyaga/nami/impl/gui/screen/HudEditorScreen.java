@@ -60,6 +60,8 @@ public class HudEditorScreen extends NamiScreen {
 
     @Override
     public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        // Keep HUD editor usable with the new panel sizes.
+        this.scale = Math.max(0.5f, CLICK_GUI_SCREEN.scale * 0.75f);
         if (FEATURE_SERVICE.getStorage().getByClass(ClickGuiFeature.class) != null && FEATURE_SERVICE.getStorage().getByClass(ClickGuiFeature.class).background.get()) {
             renderMenuBackground(context);
         }

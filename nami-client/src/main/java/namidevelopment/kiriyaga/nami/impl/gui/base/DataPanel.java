@@ -150,4 +150,30 @@ public class DataPanel<T extends BaseEntry> {
     public int getY() {return y;}
     public int getWidth() {return width;}
     public int getHeight() {return height;}
+
+    public void setX(int x) { this.x = x; }
+    public void setY(int y) { this.y = y; }
+    public void setWidth(int width) { this.width = width; }
+    public void setHeight(int height) { this.height = height; }
+
+    public boolean isInside(double mouseX, double mouseY) {
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+    }
+
+    public T getEntryAt(double mouseX, double mouseY) {
+        int contentY = y + headerHeight + 4;
+        int lineHeight = namidevelopment.kiriyaga.api.NamiApi.FONT_SERVICE.getHeight() + 4;
+        int contentHeight = height - headerHeight - inputHeight - 8;
+        int maxVisible = Math.max(1, contentHeight / Math.max(1, lineHeight));
+        int start = (int) Math.floor(scrollOffset);
+        double partial = scrollOffset - start;
+        int drawY = contentY - (int) (partial * lineHeight);
+        for (int i = start; i < Math.min(entries.size(), start + maxVisible + 1); i++) {
+            if (mouseY >= drawY && mouseY <= drawY + lineHeight) {
+                return entries.get(i);
+            }
+            drawY += lineHeight;
+        }
+        return null;
+    }
 }

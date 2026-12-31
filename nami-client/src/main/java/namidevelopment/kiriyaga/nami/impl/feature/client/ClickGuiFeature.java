@@ -10,14 +10,14 @@ import org.lwjgl.glfw.GLFW;
 
 import static namidevelopment.kiriyaga.nami.Nami.*;
 import static namidevelopment.kiriyaga.api.NamiApi.*;
+
 @RegisterFeature
 public class ClickGuiFeature extends Feature {
     private static final int DEFAULT_OPEN_KEY = GLFW.GLFW_KEY_P;
 
-    public final DoubleSetting scale = addSetting(new DoubleSetting("Scale", 1.00, 0.50, 1.50));
+    public final DoubleSetting uiScale = addSetting(new DoubleSetting("GUI Scale", 0.70, 0.35, 2.00));
     public final BoolSetting lines = addSetting(new BoolSetting("Lines", true));
-    //public final BoolSetting descriptions = addSetting(new BoolSetting("Descriptions", true));
-    public final IntSetting guiAlpha = addSetting(new IntSetting("UIAlpha", 70, 0, 255));
+    public final IntSetting guiAlpha = addSetting(new IntSetting("UIAlpha", 170, 0, 255));
     public final BoolSetting blur = addSetting(new BoolSetting("Blur", false));
     public final BoolSetting background = addSetting(new BoolSetting("Background", true));
     public final BoolSetting gradientFill = addSetting(new BoolSetting("Gradient", true));
@@ -43,15 +43,19 @@ public class ClickGuiFeature extends Feature {
         return key >= GLFW.GLFW_KEY_SPACE && key <= GLFW.GLFW_KEY_MENU;
     }
 
+    public float getUiScale() {
+        return uiScale.get().floatValue();
+    }
+
     @Override
     public void onEnable(){
         if (MC == null || MC.mouseHandler == null)
             return;
 
         NAVIGATE_PANEL.resetActive();
-        CLICK_GUI_SCREEN.scale = this.scale.get().floatValue(); // bad
-        HUD_EDITOR_SCREEN.scale = this.scale.get().floatValue(); // bad
-        //CLICK_GUI_SCREEN.setPreviousScreen(MC.screen);
+        // Keep legacy field for other screens that still use the old scaling model.
+        CLICK_GUI_SCREEN.scale = this.uiScale.get().floatValue();
+        HUD_EDITOR_SCREEN.scale = this.uiScale.get().floatValue();
 
         CLICK_GUI_SCREEN.refreshPanels();
         HUD_EDITOR_SCREEN.refreshPanels();

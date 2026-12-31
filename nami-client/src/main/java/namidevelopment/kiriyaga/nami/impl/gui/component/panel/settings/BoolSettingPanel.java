@@ -1,7 +1,7 @@
 package namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings;
 
 import namidevelopment.kiriyaga.api.model.setting.BoolSetting;
-import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,11 +13,8 @@ import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public class BoolSettingPanel extends BasePanel {
 
-    public static final int HEIGHT = 13;
-
+    public static final int HEIGHT = Theme.ROW_HEIGHT;
     private final BoolSetting setting;
-
-    protected static final int PADDING = 3;
 
     public BoolSettingPanel(BoolSetting setting) {
         this.setting = setting;
@@ -27,11 +24,20 @@ public class BoolSettingPanel extends BasePanel {
     @Override
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
+        drawRowBackground(context, mouseX, mouseY, false);
+        drawRowText(context, getName(), hovered);
 
-        int textY = (y + (height - 8) / 2) + 1;
-        int textX = x + PADDING + (hovered ? 1 : 0);
-
-        FONT_SERVICE.drawText(context, getName(), textX, textY, toRGBA(getTextColor()), true);
+        // toggle indicator
+        int boxW = 24;
+        int boxH = 12;
+        int bx = x + width - Theme.ROW_PADDING_X - boxW;
+        int by = y + (height - boxH) / 2;
+        Color track = setting.get() ? Theme.accent() : new Color(70, 70, 70, 220);
+        context.fill(bx, by, bx + boxW, by + boxH, toRGBA(track));
+        // knob
+        int knobW = 8;
+        int knobX = setting.get() ? (bx + boxW - knobW - 2) : (bx + 2);
+        context.fill(knobX, by + 2, knobX + knobW, by + boxH - 2, toRGBA(Theme.text()));
     }
 
     @Override
@@ -46,12 +52,7 @@ public class BoolSettingPanel extends BasePanel {
 
     @Override
     protected Color getTextColor() {
-        ColorFeature colorFeature = getColorFeature();
-        boolean active = setting.get();
-
-        Color textOff = colorFeature.getStyledTextSecondColor(255);
-
-        return active ? colorFeature.getStyledTextColor(255) : textOff;
+        return setting.get() ? Theme.text() : Theme.textSecondary();
     }
 
     @Override

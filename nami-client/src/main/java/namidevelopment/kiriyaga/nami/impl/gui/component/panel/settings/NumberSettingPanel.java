@@ -1,6 +1,6 @@
 package namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings;
 
-import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,12 +13,12 @@ import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public abstract class NumberSettingPanel<T extends Number> extends BasePanel {
 
-    public static final int HEIGHT = 14;
-    protected static final int PADDING = 3;
-    protected static final int SLIDER_HEIGHT = 1;
+    public static final int HEIGHT = Theme.ROW_HEIGHT;
+    protected static final int PADDING = Theme.ROW_PADDING_X;
+    protected static final int SLIDER_HEIGHT = 3;
+
     protected boolean waiting = false;
     protected String input = "";
-
     protected boolean dragging = false;
 
     public NumberSettingPanel() {
@@ -35,20 +35,15 @@ public abstract class NumberSettingPanel<T extends Number> extends BasePanel {
     @Override
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
-        int textY = y + 2;
-        int textX = x + PADDING + (hovered ? 1 : 0);
+        drawRowBackground(context, mouseX, mouseY, false);
 
-        FONT_SERVICE.drawText(context, getSettingName(), textX, textY, toRGBA(getTextColor()), true);
+        int textY = y + 5;
+        FONT_SERVICE.drawText(context, getSettingName(), x + PADDING, textY, toRGBA(Theme.text()), true);
 
-        String val;
+        String val = waiting ? (input + "_") : formatValue(getValue());
+        int valX = x + width - PADDING - FONT_SERVICE.getWidth(val);
+        FONT_SERVICE.drawText(context, val, valX, textY, toRGBA(Theme.textSecondary()), true);
 
-        if (waiting) {
-            val = input + "";
-        } else {
-            val = formatValue(getValue());
-        }
-
-        FONT_SERVICE.drawText(context, val, x + width - PADDING - FONT_SERVICE.getWidth(val), textY, toRGBA(getTextColor()), true);
         renderSlider(context);
     }
 
@@ -93,31 +88,26 @@ public abstract class NumberSettingPanel<T extends Number> extends BasePanel {
             return;
         }
 
-        if (keyCode >= 48 && keyCode <= 57) {
+        if (keyCode >= GLFW.GLFW_KEY_0 && keyCode <= GLFW.GLFW_KEY_9) {
             input += (char) keyCode;
             return;
         }
 
-        if (keyCode >= 320 && keyCode <= 329) {
-            int digit = keyCode - 320;
-            input += digit;
+        if (keyCode >= GLFW.GLFW_KEY_KP_0 && keyCode <= GLFW.GLFW_KEY_KP_9) {
+            input += (char) ('0' + (keyCode - GLFW.GLFW_KEY_KP_0));
             return;
         }
 
-        if (keyCode == 46 && !input.contains(".")) {
+        if ((keyCode == GLFW.GLFW_KEY_PERIOD || keyCode == GLFW.GLFW_KEY_KP_DECIMAL) && !input.contains(".")) {
             input += ".";
             return;
         }
 
-        if (keyCode == 330 && !input.contains(".")) {
-            input += ".";
-            return;
-        }
-
-        if (keyCode == 45 && input.isEmpty()) {
+        if (keyCode == GLFW.GLFW_KEY_MINUS && input.isEmpty()) {
             input += "-";
             return;
         }
+
         waiting = false;
         input = "";
     }
@@ -147,21 +137,23 @@ public abstract class NumberSettingPanel<T extends Number> extends BasePanel {
 
     @Override
     protected Color getTextColor() {
-        return getColorFeature().getStyledTextColor(255);
+        return Theme.text();
     }
 
     private void renderSlider(GuiGraphics context) {
-        ColorFeature colorFeature = getColorFeature();
         int sliderX = x + PADDING;
-        int sliderY = y + height - SLIDER_HEIGHT - 2;
+        int sliderY = y + height - SLIDER_HEIGHT - 4;
         int sliderWidth = width - PADDING * 2;
-        double percent = (getValue() - getMin()) / (getMax() - getMin());
+        if (sliderWidth <= 0) return;
+
+        double range = getMax() - getMin();
+        double percent = range == 0 ? 0 : (getValue() - getMin()) / range;
         percent = Math.max(0, Math.min(1, percent));
 
-        int filled = (int) (sliderWidth * percent);
+        int filled = (int) Math.round(sliderWidth * percent);
 
-        context.fill(sliderX, sliderY, sliderX + sliderWidth, sliderY + SLIDER_HEIGHT, toRGBA(new Color(60,60,60,150)));
-        context.fill(sliderX, sliderY, sliderX + filled, sliderY + SLIDER_HEIGHT, toRGBA(colorFeature.getStyledGlobalColor()));
+        context.fill(sliderX, sliderY, sliderX + sliderWidth, sliderY + SLIDER_HEIGHT, toRGBA(new Color(60, 60, 60, 180)));
+        context.fill(sliderX, sliderY, sliderX + filled, sliderY + SLIDER_HEIGHT, toRGBA(Theme.accent()));
     }
 
     private void applyValue() {
@@ -181,9 +173,11 @@ public abstract class NumberSettingPanel<T extends Number> extends BasePanel {
     }
 
     private void updateValue(double mouseX) {
-        double percent = (mouseX - (x + PADDING)) / (double)(width - PADDING * 2);
+        int sliderX = x + PADDING;
+        int sliderWidth = width - PADDING * 2;
+        if (sliderWidth <= 0) return;
+        double percent = (mouseX - sliderX) / (double) sliderWidth;
         percent = Math.max(0, Math.min(1, percent));
-
         double value = getMin() + percent * (getMax() - getMin());
         setValueFromDouble(value);
     }

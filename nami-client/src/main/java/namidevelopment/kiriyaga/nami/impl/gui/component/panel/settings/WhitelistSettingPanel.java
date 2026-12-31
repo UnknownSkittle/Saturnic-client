@@ -1,29 +1,24 @@
 package namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings;
 
 import namidevelopment.kiriyaga.api.model.setting.WhitelistSetting;
-import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
 import namidevelopment.kiriyaga.nami.impl.gui.screen.WhitelistScreen;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 
 import java.awt.*;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import static namidevelopment.kiriyaga.api.NamiApi.*;
 import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public class WhitelistSettingPanel extends BasePanel {
 
-    public static final int HEIGHT = 13;
-    private static final int PADDING = 3;
+    public static final int HEIGHT = Theme.ROW_HEIGHT;
+    private static final int PADDING = Theme.ROW_PADDING_X;
 
     private final WhitelistSetting setting;
 
@@ -35,16 +30,14 @@ public class WhitelistSettingPanel extends BasePanel {
     @Override
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
+        drawRowBackground(context, mouseX, mouseY, false);
 
-        ColorFeature colorFeature = getColorFeature();
-        Color textColor = isEnabled()
-                ? colorFeature.getStyledTextColor(255)
-                : colorFeature.getStyledTextSecondColor(255);
+        FONT_SERVICE.drawText(context, setting.getName(), x + PADDING, getTextY(), toRGBA(Theme.text()), true);
 
-        int textY = y + (HEIGHT - 8) / 2 + 1;
-        int textX = x + PADDING + (hovered ? 1 : 0);
-
-        FONT_SERVICE.drawText(context, setting.getName(), textX, textY, toRGBA(textColor), true);
+        String hint = setting.get() ? "ON" : "OFF";
+        Color hintColor = setting.get() ? Theme.accent() : Theme.textSecondary();
+        int hx = x + width - PADDING - FONT_SERVICE.getWidth(hint);
+        FONT_SERVICE.drawText(context, hint, hx, getTextY(), toRGBA(hintColor), true);
     }
 
     @Override
@@ -77,9 +70,6 @@ public class WhitelistSettingPanel extends BasePanel {
 
     @Override
     protected Color getTextColor() {
-        ColorFeature colorFeature = getColorFeature();
-        return isEnabled()
-                ? colorFeature.getStyledTextColor(255)
-                : colorFeature.getStyledTextSecondColor(255);
+        return setting.get() ? Theme.text() : Theme.textSecondary();
     }
 }

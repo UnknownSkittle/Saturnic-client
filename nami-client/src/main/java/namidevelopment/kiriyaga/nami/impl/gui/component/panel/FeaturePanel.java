@@ -2,6 +2,7 @@ package namidevelopment.kiriyaga.nami.impl.gui.component.panel;
 
 import namidevelopment.kiriyaga.api.model.feature.Feature;
 import namidevelopment.kiriyaga.api.model.setting.*;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
 import namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings.*;
 
@@ -9,7 +10,7 @@ import java.util.*;
 
 public class FeaturePanel extends BasePanel {
 
-    public static final int HEIGHT = 13;
+    public static final int HEIGHT = Theme.ROW_HEIGHT;
 
     private final Feature feature;
     private final List<Setting<?>> allSettings = new ArrayList<>();
@@ -28,6 +29,11 @@ public class FeaturePanel extends BasePanel {
 
     @Override
     protected String getName() {
+        return feature.getName();
+    }
+
+    @Override
+    public String getDisplayName() {
         return feature.getName();
     }
 

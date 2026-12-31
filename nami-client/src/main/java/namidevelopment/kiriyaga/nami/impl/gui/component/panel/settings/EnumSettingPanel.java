@@ -1,7 +1,7 @@
 package namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings;
 
 import namidevelopment.kiriyaga.api.model.setting.EnumSetting;
-import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,8 +13,8 @@ import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public class EnumSettingPanel extends BasePanel {
 
-    public static final int HEIGHT = 13;
-    private static final int PADDING = 3;
+    public static final int HEIGHT = Theme.ROW_HEIGHT;
+    private static final int PADDING = Theme.ROW_PADDING_X;
     private final EnumSetting<?> setting;
 
     public EnumSettingPanel(EnumSetting<?> setting) {
@@ -25,14 +25,12 @@ public class EnumSettingPanel extends BasePanel {
     @Override
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
+        drawRowBackground(context, mouseX, mouseY, false);
 
-        Color textColor = getTextColor();
-        int textY = y + (height - 8) / 2 + 1;
-        int textX = x + PADDING + (hovered ? 1 : 0);
-        FONT_SERVICE.drawText(context, getName(), textX, textY, toRGBA(textColor), true);
+        drawRowText(context, getName(), hovered);
         String valueStr = setting.get().toString();
         int valueX = x + width - PADDING - FONT_SERVICE.getWidth(valueStr);
-        FONT_SERVICE.drawText(context, valueStr, valueX, textY, toRGBA(textColor), true);
+        FONT_SERVICE.drawText(context, valueStr, valueX, getTextY(), toRGBA(Theme.textSecondary()), true);
     }
 
     @Override
@@ -57,7 +55,6 @@ public class EnumSettingPanel extends BasePanel {
 
     @Override
     protected Color getTextColor() {
-        ColorFeature colorFeature = getColorFeature();
-        return colorFeature.getStyledTextColor(255);
+        return Theme.text();
     }
 }

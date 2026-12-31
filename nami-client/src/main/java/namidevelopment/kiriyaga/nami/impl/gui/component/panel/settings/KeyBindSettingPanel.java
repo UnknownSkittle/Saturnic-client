@@ -2,8 +2,8 @@ package namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings;
 
 import namidevelopment.kiriyaga.api.model.setting.KeyBindSetting;
 import namidevelopment.kiriyaga.api.util.KeyUtils;
-import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
 import namidevelopment.kiriyaga.nami.impl.feature.client.ClickGuiFeature;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,8 +16,8 @@ import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public class KeyBindSettingPanel extends BasePanel {
 
-    public static final int HEIGHT = 13;
-    private static final int PADDING = 3;
+    public static final int HEIGHT = Theme.ROW_HEIGHT;
+    private static final int PADDING = Theme.ROW_PADDING_X;
 
     private final KeyBindSetting setting;
     private static KeyBindSetting waitingForKeyBind = null;
@@ -30,15 +30,15 @@ public class KeyBindSettingPanel extends BasePanel {
     @Override
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
-        int textY = y + 2;
-        int textX = x + PADDING + (hovered ? 1 : 0);
+        drawRowBackground(context, mouseX, mouseY, false);
 
         String nameStr = hovered ? (setting.isHoldMode() ? "Hold" : "Toggle") : setting.getName();
-        FONT_SERVICE.drawText(context, nameStr, textX, textY, toRGBA(getTextColor()), true);
-        String valueStr = waitingForKeyBind == setting ? "Listening..." : KeyUtils.getKeyName(setting.get());
+        FONT_SERVICE.drawText(context, nameStr, x + PADDING, getTextY(), toRGBA(Theme.text()), true);
 
+        String valueStr = waitingForKeyBind == setting ? "Listening..." : KeyUtils.getKeyName(setting.get());
+        Color valueColor = waitingForKeyBind == setting ? Theme.accent() : Theme.textSecondary();
         int valueX = x + width - PADDING - FONT_SERVICE.getWidth(valueStr);
-        FONT_SERVICE.drawText(context, valueStr, valueX, textY, toRGBA(getTextColor()), true);
+        FONT_SERVICE.drawText(context, valueStr, valueX, getTextY(), toRGBA(valueColor), true);
     }
 
     @Override
@@ -61,11 +61,12 @@ public class KeyBindSettingPanel extends BasePanel {
             return true;
         }
 
-        if (waitingForKeyBind == null) {
-            waitingForKeyBind = setting;
+        if (button == 0) {
+            waitingForKeyBind = (waitingForKeyBind == null) ? setting : null;
+            return true;
         }
 
-        return true;
+        return false;
     }
 
     @Override
@@ -103,6 +104,6 @@ public class KeyBindSettingPanel extends BasePanel {
 
     @Override
     protected Color getTextColor() {
-        return getColorFeature().getStyledTextColor(255);
+        return Theme.text();
     }
 }

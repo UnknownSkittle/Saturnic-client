@@ -1,35 +1,34 @@
 package namidevelopment.kiriyaga.nami.impl.gui.component.panel;
 
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
+import namidevelopment.kiriyaga.nami.impl.gui.UiScale;
 import namidevelopment.kiriyaga.nami.impl.gui.base.BasePanel;
-import namidevelopment.kiriyaga.nami.impl.gui.base.PanelRenderer;
-import namidevelopment.kiriyaga.api.util.render.ScissorUtil;
-import namidevelopment.kiriyaga.nami.impl.gui.component.panel.settings.KeyBindSettingPanel;
+import namidevelopment.kiriyaga.nami.impl.gui.component.panel.FeaturePanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-import static namidevelopment.kiriyaga.api.NamiApi.MC;
-import static namidevelopment.kiriyaga.api.NamiApi.SERVER_SERVICE;
-import static namidevelopment.kiriyaga.nami.Nami.CLICK_GUI_SCREEN;
+import static namidevelopment.kiriyaga.api.NamiApi.FONT_SERVICE;
+import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
 
 public class CategoryPanel {
 
-    public static final int WIDTH = 100;
-    public static final int HEADER_HEIGHT = 12;
-    public static final int BORDER_WIDTH = 1;
-    public static final int PADDING = 5;
-    public static final int PANEL_SPACING = 1;
-    private static final int INNER_PADDING = 1;
+    public static final int WIDTH = Theme.COLUMN_WIDTH;
+    public static final int HEADER_HEIGHT = Theme.HEADER_HEIGHT;
+    public static final int PANEL_SPACING = 0;
+    private static final int BORDER = Theme.BORDER;
 
     private double scroll = 0;
     private double velocity = 0;
     private float currentHeight = HEADER_HEIGHT;
     private boolean expanded = true;
+    private String filter = "";
 
     private final String name;
-    private final PanelRenderer renderer = new PanelRenderer();
     private final List<BasePanel> panels = new ArrayList<>();
 
     public CategoryPanel(String name) {
@@ -44,86 +43,137 @@ public class CategoryPanel {
         return panels;
     }
 
+    public void setFilter(String filter) {
+        this.filter = filter == null ? "" : filter.toLowerCase(Locale.ROOT);
+    }
+
+    public boolean isExpanded() {
+        return expanded;
+    }
+
+    public void setExpanded(boolean expanded) {
+        this.expanded = expanded;
+    }
+
+    private boolean matchesFilter(BasePanel panel) {
+        if (filter.isEmpty()) return true;
+        if (panel instanceof FeaturePanel fp) {
+            return fp.getFeature().getName().toLowerCase(Locale.ROOT).contains(filter);
+        }
+        return panel.getDisplayName().toLowerCase(Locale.ROOT).contains(filter);
+    }
+
+    private List<BasePanel> visiblePanels() {
+        if (filter.isEmpty()) return panels;
+        List<BasePanel> out = new ArrayList<>();
+        for (BasePanel p : panels) {
+            if (matchesFilter(p)) out.add(p);
+        }
+        return out;
+    }
+
     private int getContentHeight(int screenHeight, int panelY) {
         int height = HEADER_HEIGHT;
+        if (!expanded && filter.isEmpty())
+            return height;
 
-        if (!expanded)
-            return height + 3;
-
-        for (BasePanel panel : panels)
+        List<BasePanel> visible = visiblePanels();
+        for (BasePanel panel : visible)
             height += panel.getFullHeight() + PANEL_SPACING;
 
-        height += INNER_PADDING * 4;
-
         int maxHeight = screenHeight - panelY;
+        if (maxHeight < HEADER_HEIGHT) maxHeight = HEADER_HEIGHT;
         return Math.min(height, maxHeight);
     }
 
     public void render(GuiGraphics context, Font font, int x, int y, int mouseX, int mouseY) {
-        int contentHeight = getContentHeight((int)(MC.getWindow().getGuiScaledHeight() / CLICK_GUI_SCREEN.scale), y);
+        List<BasePanel> visible = visiblePanels();
+        boolean effectiveExpanded = expanded || !filter.isEmpty();
+        int designH = UiScale.designHeight();
+        int contentHeight = getContentHeight(designH, y);
 
-        // never let the height animation overshoot: a fps <= 0 (or a very low fps) used to
-        // send currentHeight to +/-Infinity and then NaN, which broke the whole ClickGUI
-        int instantFps = SERVER_SERVICE.getInstantFPS();
-        float factor = instantFps > 0 ? Math.min(1f, 10f / instantFps) : 1f;
+        float factor = 0.35f; // stable animation without FPS dependency
         currentHeight += (contentHeight - currentHeight) * factor;
         if (!Float.isFinite(currentHeight)) currentHeight = contentHeight;
-        int realContentHeight = 0;
+        if (Math.abs(contentHeight - currentHeight) < 0.5f) currentHeight = contentHeight;
 
-        if (expanded) {
-            for (BasePanel panel : panels)
+        int realContentHeight = HEADER_HEIGHT;
+        if (effectiveExpanded) {
+            for (BasePanel panel : visible)
                 realContentHeight += panel.getFullHeight() + PANEL_SPACING;
-
-            realContentHeight += INNER_PADDING * 4;
         }
-        int visibleHeight = (int) currentHeight - HEADER_HEIGHT - PANEL_SPACING - INNER_PADDING * 2;
 
-        int maxScroll = Math.max(0, realContentHeight - visibleHeight);
-
+        int visibleHeight = (int) currentHeight - HEADER_HEIGHT;
+        int maxScroll = Math.max(0, realContentHeight - HEADER_HEIGHT - visibleHeight);
 
         scroll += velocity;
         velocity *= 0.85;
+        if (Math.abs(velocity) < 0.1) velocity = 0;
 
         if (scroll < 0) {
             scroll = 0;
             velocity = 0;
         }
-
         if (scroll > maxScroll) {
             scroll = maxScroll;
             velocity = 0;
         }
 
-        renderer.renderPanel(context, x, y, WIDTH, (int) currentHeight, HEADER_HEIGHT);
-        renderer.renderHeaderText(context, font, name, x, y, HEADER_HEIGHT, PADDING);
+        int h = Math.max(HEADER_HEIGHT, (int) currentHeight);
 
-        int contentX = x + BORDER_WIDTH + INNER_PADDING;
-        int contentY = y + HEADER_HEIGHT + PANEL_SPACING + INNER_PADDING;
-        int contentW = WIDTH - BORDER_WIDTH * 2 - INNER_PADDING * 2;
-        int contentH = (int) currentHeight - HEADER_HEIGHT - PANEL_SPACING - INNER_PADDING * 2;
+        // Background (behind rows)
+        context.fill(x, y, x + WIDTH, y + h, toRGBA(Theme.panelBg()));
 
-        ScissorUtil.enable(context, contentX, contentY, contentX + contentW, contentY + contentH);
+        // Header
+        context.fill(x, y, x + WIDTH, y + HEADER_HEIGHT, toRGBA(Theme.accent()));
+        String title = name;
+        int tw = FONT_SERVICE.getWidth(title);
+        int tx = x + (WIDTH - tw) / 2;
+        int ty = y + (HEADER_HEIGHT - FONT_SERVICE.getHeight()) / 2;
+        FONT_SERVICE.drawText(context, title, tx, ty, toRGBA(Theme.text()), true);
 
-        int currentY = contentY - (int) scroll;
-        for (BasePanel panel : panels) {
-            panel.setBounds(contentX, currentY, contentW, panel.height);
-            panel.render(context, font, mouseX, mouseY);
-            currentY += panel.getFullHeight() + PANEL_SPACING;
+        // Border
+        int borderColor = toRGBA(Theme.accent());
+        context.fill(x, y, x + WIDTH, y + BORDER, borderColor);
+        context.fill(x, y + h - BORDER, x + WIDTH, y + h, borderColor);
+        context.fill(x, y, x + BORDER, y + h, borderColor);
+        context.fill(x + WIDTH - BORDER, y, x + WIDTH, y + h, borderColor);
+        // separator under header
+        context.fill(x, y + HEADER_HEIGHT - BORDER, x + WIDTH, y + HEADER_HEIGHT, borderColor);
+
+        if (effectiveExpanded) {
+            int contentX = x + BORDER;
+            int contentY = y + HEADER_HEIGHT;
+            int contentW = WIDTH - BORDER * 2;
+            int contentH = h - HEADER_HEIGHT - BORDER;
+            if (contentH > 0) {
+                UiScale.enableScissor(context, contentX, contentY, contentX + contentW, contentY + contentH);
+                int currentY = contentY - (int) scroll;
+                for (int i = 0; i < visible.size(); i++) {
+                    BasePanel panel = visible.get(i);
+                    panel.setBounds(contentX, currentY, contentW, panel.height);
+                    panel.render(context, font, mouseX, mouseY);
+                    currentY += panel.getFullHeight() + PANEL_SPACING;
+                    // separator between top-level rows only when collapsed row ended (drawn by panel for simplicity)
+                }
+                UiScale.disableScissor(context);
+            }
         }
-
-        ScissorUtil.disable(context);
     }
 
-    public boolean mouseScrolled(int mouseX, int mouseY, double amount, int x, int y) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double amount, int x, int y) {
         if (!isHovered(mouseX, mouseY, x, y)) return false;
-
-        velocity += -amount * 5;
+        velocity += -amount * 18;
         return true;
     }
 
-    public boolean mouseClicked(int mouseX, int mouseY, int button, int x, int y) {
-        for (BasePanel panel : panels) {
-            if (panel.mouseClicked(mouseX, mouseY, button)) return true;
+    public boolean mouseClicked(double mouseX, double mouseY, int button, int x, int y) {
+        List<BasePanel> visible = visiblePanels();
+        boolean effectiveExpanded = expanded || !filter.isEmpty();
+        if (effectiveExpanded) {
+            for (BasePanel panel : visible) {
+                if (panel.mouseClicked((int) mouseX, (int) mouseY, button)) return true;
+            }
         }
 
         if (button == 1 && isHeaderHovered(mouseX, mouseY, x, y)) {
@@ -134,15 +184,15 @@ public class CategoryPanel {
         return false;
     }
 
-    public void mouseDragged(int mouseX, int mouseY, int button, int x, int y) {
-        for (BasePanel panel : panels) {
-            panel.mouseDragged(mouseX, mouseY, button);
+    public void mouseDragged(double mouseX, double mouseY, int button, int x, int y) {
+        for (BasePanel panel : visiblePanels()) {
+            panel.mouseDragged((int) mouseX, (int) mouseY, button);
         }
     }
 
-    public boolean mouseReleased(int mouseX, int mouseY, int button, int x, int y) {
-        for (BasePanel panel : panels) {
-            if (panel.mouseReleased(mouseX, mouseY, button)) return true;
+    public boolean mouseReleased(double mouseX, double mouseY, int button, int x, int y) {
+        for (BasePanel panel : visiblePanels()) {
+            if (panel.mouseReleased((int) mouseX, (int) mouseY, button)) return true;
         }
         return false;
     }

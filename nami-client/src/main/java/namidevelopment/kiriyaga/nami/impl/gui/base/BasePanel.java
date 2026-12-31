@@ -1,9 +1,8 @@
 package namidevelopment.kiriyaga.nami.impl.gui.base;
 
-import namidevelopment.kiriyaga.api.util.ColorUtils;
 import namidevelopment.kiriyaga.nami.impl.feature.client.ClickGuiFeature;
 import namidevelopment.kiriyaga.nami.impl.feature.client.ColorFeature;
-import namidevelopment.kiriyaga.nami.impl.gui.component.panel.CategoryPanel;
+import namidevelopment.kiriyaga.nami.impl.gui.Theme;
 import namidevelopment.kiriyaga.nami.impl.gui.component.panel.FeaturePanel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,20 +13,19 @@ import java.util.List;
 
 import static namidevelopment.kiriyaga.api.NamiApi.FEATURE_SERVICE;
 import static namidevelopment.kiriyaga.api.NamiApi.FONT_SERVICE;
-import static namidevelopment.kiriyaga.api.util.ColorUtils.fromRGBA;
 import static namidevelopment.kiriyaga.api.util.ColorUtils.toRGBA;
-import static namidevelopment.kiriyaga.api.util.render.RenderUtil.fade;
 
 public abstract class BasePanel {
+
+    public static final int ROW_HEIGHT = Theme.ROW_HEIGHT;
 
     protected int x;
     protected int y;
     protected int width;
-    public int height;
+    public int height = ROW_HEIGHT;
     public boolean expanded;
-    private static final int PADDING = 3;
-    private static final int GEAR_PADDING = 5;
-    private List<BasePanel> subPanels = new ArrayList<>();
+
+    private final List<BasePanel> subPanels = new ArrayList<>();
 
     public void setBounds(int x, int y, int width, int height) {
         this.x = x;
@@ -45,94 +43,133 @@ public abstract class BasePanel {
     }
 
     protected abstract String getName();
+
+    public String getDisplayName() {
+        return getName();
+    }
+
     protected abstract boolean isEnabled();
 
     protected Color getTextColor() {
-        return FEATURE_SERVICE.getStorage().getByClass(ColorFeature.class).getStyledTextColor(255);
+        return Theme.text();
     }
 
     protected ColorFeature getColorFeature() {
-        return FEATURE_SERVICE.getStorage().getByClass(ColorFeature.class);
+        return Theme.color();
     }
 
     protected ClickGuiFeature getClickGuiFeature() {
-        return FEATURE_SERVICE.getStorage().getByClass(ClickGuiFeature.class);
+        return Theme.clickGui();
     }
 
-    protected Color getEnabledColor() {
-        return getColorFeature().getStyledGlobalColor();
+    protected boolean isModuleRow() {
+        return this instanceof FeaturePanel;
     }
 
-    protected Color getDisabledColor() {
-        return getColorFeature().getStyledGlobalColor(30);
+    protected boolean hasExpandableContent() {
+        return !subPanels.isEmpty();
+    }
+
+    protected int getTextX(boolean hovered) {
+        return x + Theme.ROW_PADDING_X;
+    }
+
+    protected int getTextY() {
+        return y + (height - FONT_SERVICE.getHeight()) / 2;
+    }
+
+    protected int getThreeDotAreaX() {
+        return x + width - 24;
+    }
+
+    protected boolean isOverThreeDots(int mouseX, int mouseY) {
+        return hasExpandableContent()
+                && mouseX >= getThreeDotAreaX() && mouseX <= x + width
+                && mouseY >= y && mouseY <= y + height;
     }
 
     public void render(GuiGraphics context, Font font, int mouseX, int mouseY) {
         boolean hovered = isHovered(mouseX, mouseY);
 
-        Color baseColor = isEnabled() ? getEnabledColor() : getDisabledColor();
-        if (hovered) baseColor = ColorUtils.brighten(baseColor, 20);
-
-        if (getClickGuiFeature().gradientFill.get()) {
-            int leftColor = toRGBA(new Color(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(), baseColor.getAlpha()));
-            int rightColor = toRGBA(new Color(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(), 30));
-
-            fade(context, x, y, x + width, y + height, leftColor, leftColor, rightColor, rightColor);
-            context.nextStratum();
-        } else {
-            context.fill(x, y, x + width, y + height, toRGBA(baseColor));
+        Color bg = isEnabled() ? Theme.enabledRowBg() : Theme.rowBg();
+        if (hovered) {
+            bg = isEnabled() ? Theme.enabledHoverBg() : Theme.hoverBg();
         }
+        context.fill(x, y, x + width, y + height, toRGBA(bg));
 
-        int textY = (y + (height - 8) / 2) + 1;
-        int textX = x + PADDING + (hovered ? 1 : 0);
+        // separator line at bottom
+        context.fill(x, y + height - Theme.SEPARATOR, x + width, y + height, toRGBA(Theme.separator()));
 
-        FONT_SERVICE.drawText(context, getName(), textX, textY, toRGBA(getTextColor()), true);
+        int textY = getTextY();
+        int textX = getTextX(hovered);
+        FONT_SERVICE.drawText(context, getName(), textX, textY, toRGBA(Theme.text()), true);
 
-        if (!subPanels.isEmpty() && getClickGuiFeature().gear.get()) {
-            String gear = expanded ? "-" : "+";
-            int gearWidth = FONT_SERVICE.getWidth(gear) + GEAR_PADDING;
-
-            FONT_SERVICE.drawText(context, gear, textX + width - gearWidth, textY, toRGBA(getTextColor()), true);
+        if (hasExpandableContent()) {
+            drawThreeDots(context, x + width - 14, y + height / 2, toRGBA(Theme.text()));
         }
 
         if (expanded) {
             if (this instanceof FeaturePanel fPanel)
                 fPanel.refreshSettings();
-
-            int currentY = y + height;
-
-            for (BasePanel panel : subPanels) {
-                panel.setBounds(x, currentY, width, panel.height);
-                panel.render(context, font, mouseX, mouseY);
-
-                currentY += panel.getFullHeight();
-            }
+            renderSubPanels(context, font, mouseX, mouseY);
         }
+    }
+
+    protected void renderSubPanels(GuiGraphics context, Font font, int mouseX, int mouseY) {
+        int currentY = y + height;
+        int indent = Theme.SETTING_INDENT;
+        int barW = Theme.SETTING_BAR;
+        int subX = x + indent;
+        int subW = width - indent;
+        for (BasePanel panel : subPanels) {
+            int panelH = panel.getFullHeight();
+            // accent bar on left of setting block
+            context.fill(x, currentY, x + barW, currentY + panelH, toRGBA(Theme.settingBar()));
+            panel.setBounds(subX, currentY, subW, panel.height);
+            panel.render(context, font, mouseX, mouseY);
+            currentY += panelH;
+        }
+    }
+
+    protected void drawThreeDots(GuiGraphics context, int cx, int cy, int color) {
+        // vertical three dots
+        context.fill(cx, cy - 4, cx + 2, cy - 2, color);
+        context.fill(cx, cy - 1, cx + 2, cy + 1, color);
+        context.fill(cx, cy + 2, cx + 2, cy + 4, color);
+    }
+
+    protected void drawRowBackground(GuiGraphics context, int mouseX, int mouseY, boolean enabled) {
+        boolean hovered = isHovered(mouseX, mouseY);
+        Color bg = enabled ? Theme.enabledRowBg() : Theme.rowBg();
+        if (hovered) bg = enabled ? Theme.enabledHoverBg() : Theme.hoverBg();
+        context.fill(x, y, x + width, y + height, toRGBA(bg));
+        context.fill(x, y + height - Theme.SEPARATOR, x + width, y + height, toRGBA(Theme.separator()));
+    }
+
+    protected void drawRowText(GuiGraphics context, String name, boolean hovered) {
+        FONT_SERVICE.drawText(context, name, getTextX(hovered), getTextY(), toRGBA(Theme.text()), true);
+    }
+
+    protected void drawRowTextRight(GuiGraphics context, String value, boolean hovered) {
+        int vx = x + width - Theme.ROW_PADDING_X - FONT_SERVICE.getWidth(value);
+        FONT_SERVICE.drawText(context, value, vx, getTextY(), toRGBA(Theme.textSecondary()), true);
     }
 
     public int getFullHeight() {
         if (!expanded || subPanels.isEmpty()) return height;
 
         int full = height;
-
-        for (int i = 0; i < subPanels.size(); i++) {
-            BasePanel panel = subPanels.get(i);
-
+        for (BasePanel panel : subPanels) {
             full += panel.getFullHeight();
         }
-
-        //full += PADDING;
-
         return full;
     }
-
 
     public void onLeftClick() {}
     public void onRightClick() {}
     public void onMiddleClick() {}
 
     public boolean mouseClicked(int mouseX, int mouseY, int button) {
-
         if (expanded) {
             for (BasePanel sub : subPanels) {
                 if (sub.mouseClicked(mouseX, mouseY, button)) return true;
@@ -141,10 +178,22 @@ public abstract class BasePanel {
 
         if (!isHovered(mouseX, mouseY)) return false;
 
-        switch (button) {
-            case 0 -> onLeftClick();
-            case 1 -> onRightClick();
-            case 2 -> onMiddleClick();
+        // Right click or three-dots click expands settings.
+        if (button == 1) {
+            onRightClick();
+            return true;
+        }
+        if (button == 0 && isOverThreeDots(mouseX, mouseY)) {
+            onRightClick();
+            return true;
+        }
+        if (button == 0) {
+            onLeftClick();
+            return true;
+        }
+        if (button == 2) {
+            onMiddleClick();
+            return true;
         }
 
         return true;
