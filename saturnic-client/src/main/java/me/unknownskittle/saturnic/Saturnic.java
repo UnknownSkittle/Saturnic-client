@@ -11,6 +11,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import me.unknownskittle.saturnic.impl.script.LuaScriptManager;
+import me.unknownskittle.saturnic.impl.socialsync.SocialSyncClientService;
+import me.unknownskittle.saturnic.impl.feature.client.DiscordRpcFeature;
 import me.unknownskittle.saturnic.impl.client.ClientBranding;
 import me.unknownskittle.saturnic.impl.gui.theme.LuaThemeManager;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -81,6 +83,7 @@ public class Saturnic implements ClientModInitializer {
             CONFIG_SERVICE.loadPluginsState();
 
             LuaScriptManager.get().discoverAndRegister();
+            SOCIAL_SYNC_SERVICE = new SocialSyncClientService();
             CONFIG_SERVICE.loadFeatures();
             FEATURE_SERVICE.getStorage().getByClass(
                     me.unknownskittle.saturnic.impl.feature.client.ClickGuiFeature.class)
@@ -106,6 +109,11 @@ public class Saturnic implements ClientModInitializer {
             CONFIG_SERVICE.saveFeatures();
             CONFIG_SERVICE.saveMacros();
             CONFIG_SERVICE.savePluginsState();
+
+            // Cleanly disconnect Discord RPC presence on shutdown
+            var discordRpc = FEATURE_SERVICE.getStorage().getByClass(
+                    me.unknownskittle.saturnic.impl.feature.client.DiscordRpcFeature.class);
+            if (discordRpc != null) discordRpc.shutdown();
         });
     }
 }

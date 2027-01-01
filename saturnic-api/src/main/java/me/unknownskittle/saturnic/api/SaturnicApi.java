@@ -12,6 +12,10 @@ import me.unknownskittle.saturnic.api.core.inventory.InventoryService;
 import me.unknownskittle.saturnic.api.core.macro.MacroService;
 import me.unknownskittle.saturnic.api.core.rotation.RotationService;
 import me.unknownskittle.saturnic.api.core.socials.SocialsService;
+import me.unknownskittle.saturnic.api.core.socialsync.FriendLocation;
+import me.unknownskittle.saturnic.api.core.socialsync.RemoteHeatCell;
+import me.unknownskittle.saturnic.api.core.socialsync.SocialSyncService;
+import me.unknownskittle.saturnic.api.core.socialsync.SocialSyncTransport;
 import me.unknownskittle.saturnic.api.util.CatStyles;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -44,6 +48,31 @@ public class SaturnicApi implements ClientModInitializer {
     public static final CommandService COMMAND_SERVICE = new CommandService();
     public static final ChatService CHAT_SERVICE = new ChatService();
     public static final SocialsService SOCIALS_SERVICE = new SocialsService(CONFIG_SERVICE);
+    public static SocialSyncService SOCIAL_SYNC_SERVICE = new SocialSyncService() {
+        @Override public void setEnabled(boolean enabled) {}
+        @Override public boolean isEnabled() { return false; }
+        @Override public void setShareCoords(boolean share) {}
+        @Override public boolean isShareCoords() { return false; }
+        @Override public void setShareHeatmap(boolean share) {}
+        @Override public boolean isShareHeatmap() { return false; }
+        @Override public void setAcceptRemoteHeatmap(boolean accept) {}
+        @Override public boolean isAcceptRemoteHeatmap() { return false; }
+        @Override public void setStalenessTimeout(long millis) {}
+        @Override public long getStalenessTimeout() { return 0; }
+        @Override public boolean receiveMessage(String json) { return false; }
+        @Override public void broadcastLocation() {}
+        @Override public void broadcastHeatmapDelta() {}
+        @Override public void sendAck(java.util.UUID friendUuid) {}
+        @Override public FriendLocation getFriendLocation(String name) { return null; }
+        @Override public java.util.Map<String, FriendLocation> getFriendLocations() { return java.util.Map.of(); }
+        @Override public java.util.Map<String, RemoteHeatCell> getRemoteHeatCells(String dimension) { return java.util.Map.of(); }
+        @Override public java.util.Map<String, java.util.Map<String, RemoteHeatCell>> getAllRemoteHeatCells() { return java.util.Map.of(); }
+        @Override public void clearFriendData(String name) {}
+        @Override public void expireStale(long now) {}
+        @Override public void tick() {}
+        @Override public SocialSyncTransport getTransport() { return null; }
+        @Override public void setTransport(SocialSyncTransport transport) {}
+    };
     public static final RotationService ROTATION_SERVICE = new RotationService();
     public static final InventoryService INVENTORY_SERVICE = new InventoryService();
     public static final ServerService SERVER_SERVICE = new ServerService();
